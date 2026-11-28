@@ -1,35 +1,34 @@
 # Hướng dẫn cài đặt và sử dụng my-agent
 
-Tài liệu cho người dùng: cài thế nào, gọi thế nào, kết quả nằm đâu, làm gì khi có trục trặc. Muốn biết vì sao agent được thiết kế như vậy thì đọc `docs/agents/code-analyst.md`.
-
----
+> **Mục đích:** cài thế nào, gọi thế nào, kết quả nằm đâu, làm gì khi có trục trặc. · **Cập nhật:** 2026-11-28 · **Liên quan:** [thiết kế code-analyst](agents/code-analyst.md), [thiết kế code-planner](agents/code-planner.md), [luồng hoạt động](agents/code-analyst-flow.md)
 
 ## 1. Repo này là gì
 
-`my-agent` chứa các **skill** và **agent** cá nhân cho Claude Code. Tất cả là file Markdown, cộng vài script Python nhỏ.
+`my-agent` chứa các **skill** và **subagent** cá nhân cho Claude Code. Tất cả là file Markdown, cộng hai script Python nhỏ.
 
-- **Skill:** một thư mục có `SKILL.md`, mô tả *cách làm* một việc. Claude nạp skill vào conversation khi mày gọi `/tên-skill`, hoặc khi việc đang làm khớp với mô tả của skill.
-- **Agent (subagent):** một file `.md` mô tả *một người làm việc riêng*: context riêng, chỉ được dùng một số tool, làm xong thì trả về bản tóm tắt.
+- **Skill:** một thư mục có `SKILL.md`, mô tả *cách làm* một việc. Claude nạp skill vào conversation khi bạn gọi `/tên-skill`, hoặc khi việc đang làm khớp với mô tả của skill.
+- **Subagent:** một file `.md` mô tả một agent làm việc riêng: context riêng, chỉ được dùng một số tool, làm xong thì trả về bản tóm tắt.
 
-Hiện có:
+Hướng dẫn của skill và subagent viết bằng tiếng Anh để tốn ít token và được làm theo ổn định hơn. Mọi thứ bạn đọc (câu hỏi, báo cáo, kế hoạch, tin nhắn) vẫn bằng tiếng Việt.
 
 | Tên | Loại | Làm gì |
 |---|---|---|
-| `code-analyst` | skill (lệnh chính) | Phân tích code cho một task: đọc kỹ, hỏi lại, viết báo cáo và giải pháp |
+| `code-analyst` | skill, **lệnh chính** | Phân tích code cho một task: đọc có bằng chứng, hỏi lại, viết báo cáo thực trạng và giải pháp |
+| `code-planner` | skill, **lệnh chính** | Từ báo cáo của `code-analyst`, lập kế hoạch triển khai theo pha |
 | `code-recon` | skill + subagent | Dò code liên quan, ghi sổ bằng chứng `file:dòng` |
-| `clarify-questions` | skill | Luật viết câu hỏi dễ hiểu, đủ ngữ cảnh |
-| `question-reader` | subagent | Đóng vai người chưa đọc code để kiểm câu hỏi có hiểu được không |
-| `analysis-reviewer` | subagent | Review độc lập báo cáo trước khi đưa cho mày |
+| `clarify-questions` | skill | Luật viết câu hỏi đúng câu cần hỏi và tự đủ nghĩa |
+| `question-reader` | subagent | Đóng vai người chưa đọc code, kiểm câu hỏi có hiểu được không |
+| `analysis-reviewer` | subagent | Review độc lập báo cáo trước khi đưa cho bạn |
+| `plan-reviewer` | subagent | Review độc lập kế hoạch triển khai |
 | `grounding-check` | skill + script | Kiểm mọi trích dẫn `file:dòng` có thật không |
-| `self-improvement` | skill + script | Ghi lại lỗi và bài học, gom lại để cải tiến agent |
+| `self-improvement` | skill + script | Ghi learning, gom lại để cải tiến agent |
 
-Bình thường mày chỉ cần gọi **`/code-analyst`**. Các phần còn lại nó tự gọi.
-
----
+Bình thường bạn chỉ gọi **`/code-analyst`** và **`/code-planner`**. Các phần còn lại được gọi tự động.
 
 ## 2. Cài đặt
 
 ### Yêu cầu
+
 - Claude Code (CLI) đã cài và đăng nhập.
 - Python 3.9 trở lên (`python3 --version`).
 - Git.
@@ -43,20 +42,21 @@ scripts/install.sh --dry-run     # xem trước sẽ làm gì
 scripts/install.sh               # cài thật
 ```
 
-Script **không copy** gì cả, chỉ tạo **symlink** (link trỏ về thư mục thật trong repo) vào thư mục config của Claude Code:
+Script **không copy** gì, chỉ tạo **symlink** (đường link trỏ về thư mục thật trong repo) trong thư mục config của Claude Code:
 
 ```
-~/.claude-personal/skills/code-analyst  →  ~/Documents/personal/my-agent/.claude/skills/code-analyst
+<config>/skills/code-analyst  →  ~/Documents/personal/my-agent/.claude/skills/code-analyst
+<config>/agents/code-recon.md →  ~/Documents/personal/my-agent/.claude/agents/code-recon.md
 ```
 
 Hệ quả:
 - Sửa skill trong repo thì mọi session **mới** nhận bản mới, không cần cài lại.
-- Script không bao giờ ghi đè file hay thư mục không phải do nó tạo. Gặp trùng tên thì nó báo `SKIP`.
-- Nếu **di chuyển** repo sang chỗ khác thì link bị gãy. Chạy lại `scripts/install.sh` ở vị trí mới.
+- Script không bao giờ ghi đè file hay thư mục không phải do nó tạo; gặp trùng tên thì báo `SKIP`.
+- **Di chuyển** repo sang chỗ khác thì link bị gãy. Chạy lại `scripts/install.sh` ở vị trí mới.
 
-### Cài vào config nào?
+### Cài vào config nào
 
-Script cài vào thư mục trong biến `CLAUDE_CONFIG_DIR`. Không có biến này thì cài vào `~/.claude`. Máy hiện tại dùng `~/.claude-personal`.
+`<config>` là thư mục trong biến `CLAUDE_CONFIG_DIR`, không có biến này thì là `~/.claude`. Máy hiện tại dùng `~/.claude-personal`.
 
 Có nhiều bộ config (ví dụ một cho cá nhân, một cho công việc) và muốn dùng ở cả hai:
 
@@ -68,15 +68,10 @@ Xem session đang dùng config nào: trong Claude Code gõ `! echo $CLAUDE_CONFI
 
 ### Kiểm tra sau khi cài
 
-Mở một **session mới** (session cũ không tự nạp skill mới):
+Mở một **session mới** (session cũ không tự nạp skill mới) ở một repo bất kỳ:
 
-```bash
-cd <repo bất kỳ>
-claude
-```
-
-- Gõ `/agents`: phải thấy `code-recon`, `analysis-reviewer`, `question-reader`.
-- Gõ `/`: phải thấy `code-analyst` trong danh sách lệnh.
+- Gõ `/agents`: phải thấy `code-recon`, `question-reader`, `analysis-reviewer`, `plan-reviewer`.
+- Gõ `/`: phải thấy `code-analyst` và `code-planner`.
 
 ### Gỡ cài đặt
 
@@ -87,60 +82,60 @@ scripts/install.sh --uninstall
 
 Lệnh này chỉ xoá các symlink trỏ vào repo này. File trong repo, learning và kết quả phân tích ở các repo khác **không bị xoá**.
 
-Lưu ý: mở Claude Code *ngay trong thư mục `my-agent`* thì vẫn thấy các skill, kể cả sau khi gỡ, vì Claude Code tự nạp thư mục `.claude/` của project đang mở.
-
----
+Lưu ý: mở Claude Code *ngay trong thư mục `my-agent`* thì vẫn thấy các skill kể cả sau khi gỡ, vì Claude Code tự nạp thư mục `.claude/` của project đang mở.
 
 ## 3. Dùng code-analyst
 
 ### Khi nào dùng
-- Sắp làm một task hay feature và muốn biết **code hiện tại đang thế nào**, **nên sửa ở đâu**, **cần hỏi ai cái gì** trước khi bắt tay vào làm.
-- Muốn có một bản **mô tả thực trạng** của một vùng code (task loại `status`).
+
+- Sắp làm một task và muốn biết **code hiện tại thế nào**, **nên sửa ở đâu**, **cần hỏi ai cái gì** trước khi bắt tay vào làm.
+- Muốn có bản **mô tả thực trạng** của một vùng code (task loại `status`).
 - Muốn giao task cho AI nhưng sợ AI đọc ẩu và đề xuất sai.
 
-### Ba lệnh
+### Lệnh
 
 ```
-/code-analyst <mô tả task>              # bắt đầu task mới
-/code-analyst continue <slug>           # làm tiếp task đang dở
+/code-analyst <mô tả task>              # task mới
+/code-analyst continue <slug>           # làm tiếp task đang dở (kể cả ở conversation khác)
 /code-analyst retro <slug> [base..head] # sau khi task đã code xong, để agent tự học
 ```
 
-Mô tả task **có thể mơ hồ**. Có link ticket hay mô tả của PM thì dán vào luôn. Gọi bằng lời thường ("phân tích code cho task ...") cũng được.
+Mô tả task **có thể mơ hồ**. Có link ticket hay mô tả của PM thì dán vào luôn. Gọi bằng lời thường ("phân tích code cho task …") cũng được.
 
-### Chuyện gì sẽ xảy ra
+### Các bước
 
 ```
-1. Intake    agent viết lại task theo cách nó hiểu, liệt kê điểm mơ hồ
-2. Recon     subagent dò code, ghi sổ bằng chứng (mày không phải làm gì)
-3. Câu hỏi   agent hiện câu hỏi trong conversation  ← ⏸ DỪNG CHỜ MÀY
-4. Thiết kế  agent viết báo cáo thực trạng + giải pháp
-5. Kiểm tra  script kiểm trích dẫn + reviewer độc lập soát báo cáo
-6. Kết quả   tóm tắt trong conversation + đường dẫn tới báo cáo đầy đủ
+P0 Intake    viết lại task theo cách hiểu, liệt kê điểm mơ hồ,
+             đặt 3–8 câu hỏi nghiên cứu (chỉ hỏi code đang chạy thế nào)
+P1 Recon     subagent dò code, trả lời câu hỏi nghiên cứu, ghi sổ bằng chứng
+P2 Clarify   "Cách hiểu task" + câu hỏi cho bạn              ← ⏸ DỪNG CHỜ BẠN
+P3 Design    báo cáo: thực trạng, 2–3 phương án, giải pháp chi tiết
+P4 Verify    script kiểm trích dẫn + reviewer độc lập
+Kết quả      tóm tắt trong conversation + đường dẫn tới báo cáo
 ```
 
-Task nhỏ và rõ ràng (đã biết sửa ở 1–2 file) thì agent chạy **chế độ nhanh**: gộp các bước, nhưng vẫn bắt buộc có bằng chứng và vẫn kiểm trích dẫn.
+Task nhỏ đã rõ chỗ sửa (1–2 file) thì agent chạy **chế độ nhanh**: không dùng subagent recon, chỉ một phương án, nhưng vẫn bắt buộc có bằng chứng và vẫn kiểm trích dẫn.
 
 ### Trả lời câu hỏi
 
-Câu hỏi chia 3 nhóm:
+File câu hỏi `03-questions.md` gồm:
 
-- **A. Cần trả lời:** agent không thiết kế tiếp khi chưa có câu trả lời. Mỗi câu có hiện trạng, đoạn code liên quan, các lựa chọn kèm hệ quả, và **đề xuất mặc định**.
-- **B. Giả định:** agent sẽ làm theo nếu mày không phản đối.
-- **C. Nên tự tìm hiểu:** những điều *mày* nên đọc hoặc hỏi người khác trước khi giao việc. Thường là phần agent không thấy được: service khác, quy định nghiệp vụ.
+- **Cách hiểu task:** task muốn gì, cho ai, vì sao, kèm những gì agent thấy trong code làm đổi cách hiểu. **Đọc kỹ mục này**: hiểu sai ở đây thì mọi thứ sau đều lệch.
+- **A. Cần trả lời:** agent không thiết kế tiếp khi chưa có câu trả lời. Mỗi câu có: vì sao quan trọng, **đề xuất** (đặt lên đầu), hiện trạng, đoạn code liên quan, bảng lựa chọn A/B/C kèm hệ quả. Nếu bạn chưa nói vì sao cần task này, câu **A0** hỏi lý do (câu hỏi mở, không có lựa chọn).
+- **B. Giả định:** agent sẽ làm theo nếu bạn không phản đối.
+- **C. Nên tự tìm hiểu:** những điều *bạn* nên đọc hoặc hỏi người khác trước khi giao việc, thường là phần agent không thấy được (service khác, quy định nghiệp vụ).
+- **Bảng quét điểm mơ hồ:** 9 nhóm (phạm vi, luồng, dữ liệu, tương thích, nghiệp vụ, tích hợp ngoài, edge case, phi chức năng, thuật ngữ) và cách mỗi nhóm được xử lý.
 
 Trả lời ngắn là được:
 
 ```
-ok A1
-A2: chọn phương án 2, nhưng chỉ áp cho đơn mới
+ok hết                      # nhận mọi đề xuất
+A1 ok, A2: B
+A3: C, nhưng chỉ áp cho đơn mới
 B1 sai, mobile cũng phải làm
-cứ dùng mặc định hết
 ```
 
-Agent sẽ diễn đạt lại thành "Đã chốt: ...". **Đọc lại phần này**: nếu nó hiểu sai thì sửa ngay, trước khi nó thiết kế.
-
-Có câu hỏi khó hiểu? Cứ hỏi lại ("X là gì?"). Agent sẽ viết lại câu đó và tự ghi một learning để lần sau viết rõ hơn.
+Agent diễn đạt lại thành mục **"Đã chốt"**. Đọc lại mục này: nếu nó hiểu sai thì sửa ngay, trước khi nó thiết kế. Câu hỏi khó hiểu thì cứ hỏi lại ("X là gì?"): agent viết lại câu đó và ghi một learning để lần sau viết rõ hơn.
 
 ### Kết quả nằm ở đâu
 
@@ -148,79 +143,106 @@ Trong **repo đang phân tích**, không phải trong `my-agent`:
 
 ```
 <repo>/.analysis/
-├── REPO_MAP.md              # bộ nhớ dài hạn về repo này (tạo dần sau các lần retro)
+├── REPO_MAP.md              # bộ nhớ dài hạn về repo này (có dần sau các lần retro)
+├── .learnings/              # learning về riêng repo này
 └── <slug>/                  # mỗi task một thư mục, ví dụ shop-123-coupon
-    ├── 01-intake.md         # agent hiểu task thế nào
-    ├── 02-evidence.md       # sổ bằng chứng: code nào, ở đâu, trích đoạn
-    ├── 03-questions.md      # câu hỏi + câu trả lời đã chốt
-    └── 04-report.md         # báo cáo cuối: thực trạng, giải pháp, rủi ro, test
+    ├── 01-intake.md         # cách hiểu task, câu hỏi nghiên cứu, điểm neo
+    ├── 02-evidence.md       # sổ bằng chứng: trả lời câu hỏi nghiên cứu, E1, E2… kèm file:dòng
+    ├── 03-questions.md      # cách hiểu task, câu hỏi, bảng quét, Đã chốt
+    ├── 04-report.md         # thực trạng, các phương án, giải pháp, rủi ro, test
+    └── 05-plan.md           # kế hoạch triển khai (nếu chạy code-planner)
 ```
 
-Lần đầu dùng ở một repo, agent sẽ hỏi có thêm `.analysis/` vào `.gitignore` không. **Ở repo công ty nên đồng ý**, vì các file này chứa trích đoạn code.
+Lần đầu dùng ở một repo, agent hỏi có thêm `.analysis/` vào `.gitignore` không. **Ở repo công ty nên đồng ý**, vì các file này chứa trích đoạn code.
 
 ### Dùng với nhiều conversation
 
-Mỗi conversation lo một task thì gọi `/code-analyst` trong conversation đó. Các task không đè lên nhau vì mỗi task một thư mục `<slug>`.
-
-Kết quả là file, nên:
+Mỗi task một thư mục `<slug>`, nên nhiều conversation chạy song song không đè lên nhau. Vì kết quả là file:
 - **Mở conversation mới vẫn làm tiếp được:** `/code-analyst continue <slug>`.
-- **Giao cho conversation khác implement:** "đọc `.analysis/<slug>/04-report.md` rồi làm theo phương án đề xuất".
-- **Dừng giữa chừng được:** trả lời câu hỏi hôm sau cũng không sao.
+- **Đổi phương án:** bảo "chọn phương án sạch nhất", agent viết lại phần giải pháp.
+- **Giao cho conversation khác làm:** task nhỏ thì "đọc `.analysis/<slug>/04-report.md` rồi làm theo phương án đề xuất"; task lớn thì lập kế hoạch trước (mục 4).
+- **Dừng giữa chừng được:** hôm sau trả lời câu hỏi cũng không sao.
 
-### Sau khi task đã code xong: retro
+### Retro sau khi task đã code xong
 
 ```
 /code-analyst retro shop-123-coupon main..feature/coupon
 ```
 
-Hoặc đưa số PR. Agent so báo cáo với **code thật đã sửa**:
-- file nào bị sửa mà nó không tìm ra;
-- giả định nào sai, câu nào lẽ ra phải hỏi;
-- bước nào trong kế hoạch bị làm khác.
+Hoặc đưa số PR. Agent so báo cáo (và kế hoạch, nếu có) với **code thật đã sửa**: file nào bị sửa mà nó không tìm ra, giả định nào sai, câu nào lẽ ra phải hỏi, pha nào bị làm khác. Rồi nó ghi learning và đề xuất cập nhật `REPO_MAP.md`. **Đây là nguồn quan trọng nhất để agent tốt dần lên**, nên chạy sau mỗi task đáng kể.
 
-Rồi nó ghi learning và đề xuất cập nhật `REPO_MAP.md`. **Đây là nguồn quan trọng nhất để agent tốt dần lên**, nên chạy retro sau mỗi task đáng kể.
+## 4. Dùng code-planner
 
----
+### Khi nào dùng
 
-## 4. Self-improvement: agent tự cải thiện thế nào
+Sau khi `code-analyst` xong (báo cáo đã qua review, nhóm A đã trả lời), với task **khá lớn trở lên**: nhiều file, nhiều PR, có đổi DB hoặc API. Task nhỏ thì đưa thẳng báo cáo cho Claude làm.
+
+### Lệnh
+
+```
+/code-planner <slug>            # lập kế hoạch từ .analysis/<slug>/04-report.md
+/code-planner continue <slug>   # làm tiếp (sau khi duyệt dàn ý)
+/code-planner next <slug>       # in brief của pha tiếp theo để giao cho conversation khác
+```
+
+### Các bước
+
+```
+P0 Kiểm đầu vào  báo cáo đã review chưa, code có đổi kể từ lúc phân tích không
+P1 Dàn ý         3–7 pha, mỗi pha ~1 PR, merge và deploy riêng được   ← ⏸ DỪNG CHỜ BẠN DUYỆT
+P2 Chi tiết      mỗi pha: file, interface, các bước, test, lệnh kiểm, rollback, "xong khi"
+P3 Kiểm          script kiểm trích dẫn + tự kiểm + subagent plan-reviewer
+Kết quả          .analysis/<slug>/05-plan.md
+```
+
+Đổi DB hoặc API thì kế hoạch đi theo **expand → migrate → contract**: thêm cái mới, ghi cả hai nơi, backfill và đối soát, chuyển chỗ đọc, cuối cùng mới xoá cái cũ. Mỗi bước quay lui được.
+
+**Duyệt dàn ý** là lúc rẻ nhất để sửa: đảo thứ tự pha, gộp hoặc tách pha, bỏ bớt phạm vi.
+
+### Làm theo kế hoạch
+
+1. Mỗi pha làm trong một conversation (hoặc một branch, một PR).
+2. Chạy `/code-planner next <slug>`, copy brief in ra, dán vào conversation làm việc. Hoặc chỉ cần bảo "làm pha 2 trong `.analysis/<slug>/05-plan.md`".
+3. Xong bước nào thì đánh dấu checkbox trong `05-plan.md`. Làm khác kế hoạch thì ghi vào mục **"Thay đổi so với kế hoạch"** kèm lý do; retro dùng mục này để agent học.
+4. Xong hết thì chạy `/code-analyst retro <slug>`.
+
+## 5. Self-improvement
 
 ### Agent ghi lại gì
 
-Trong lúc làm, mỗi khi gặp các tình huống dưới đây thì agent ghi một **learning**, mỗi learning một file Markdown nhỏ:
-- bị mày sửa;
-- câu hỏi bị mày hỏi lại;
+Trong lúc làm, agent ghi một **learning** (mỗi learning một file Markdown nhỏ) khi:
+- bị bạn sửa, kể cả khi bạn sửa mục "Cách hiểu task" hay dàn ý kế hoạch;
+- câu hỏi bị bạn hỏi lại;
 - script kiểm trích dẫn báo sai;
 - reviewer bắt lỗi;
 - retro phát hiện bỏ sót.
 
-Agent chỉ báo một dòng ("đã ghi learning ..."), không làm gián đoạn task. Muốn chủ động bảo nó ghi thì nói: "ghi learning: lần này mày bỏ sót ...".
+Agent chỉ báo một dòng ("đã ghi learning …"), không làm gián đoạn task. Muốn chủ động bảo nó ghi thì nói: "ghi learning: lần này bỏ sót …".
 
 | Loại learning | Lưu ở | Ví dụ |
 |---|---|---|
 | Về **cách làm của agent** | `my-agent/.learnings/<agent>/` | "Hay sót chỗ gọi qua event, cần grep tên event" |
 | Về **một repo cụ thể** | `<repo>/.analysis/.learnings/<agent>/` | "Repo này kiểm quyền ở middleware" |
 
-Learning về cách làm luôn được ghi về repo `my-agent`, **dù đang làm ở repo nào**.
+Learning về cách làm luôn được ghi về repo `my-agent`, **dù đang làm ở repo nào**. `code-planner` ghi chung vào `.learnings/code-analyst/`.
 
-### Agent **không** tự sửa mình
+### Agent không tự sửa mình
 
-Trong lúc làm task, agent chỉ ghi learning. **Nó không sửa skill.** Việc cải tiến làm riêng, có mày duyệt.
+Trong lúc làm task, agent chỉ ghi learning, **không sửa skill**. Việc cải tiến làm riêng và cần bạn duyệt.
 
-### Cải tiến định kỳ (ví dụ mỗi tuần)
+### Cải tiến định kỳ
 
-```bash
-cd ~/Documents/personal/my-agent
-claude
-```
+Ví dụ mỗi tuần, mở Claude Code trong repo `my-agent` rồi gõ:
+
 ```
 /self-improvement review code-analyst
 ```
 
 Agent sẽ:
-1. Gom learning theo loại lỗi và đánh dấu loại nào lặp lại nhiều: ≥ 3 lần, ở ≥ 2 task, trong 30 ngày; hoặc lỗi nghiêm trọng.
-2. Đề xuất sửa **nhỏ nhất** vào skill: thêm một dòng checklist, một luật, một ví dụ.
-3. Tạo branch và đưa diff cho mày duyệt. **Mày quyết định merge hay không.**
-4. Đánh dấu các learning đã xử lý và chuyển vào `archive/`.
+1. Gom learning theo loại lỗi, đánh dấu loại lặp nhiều (≥ 3 lần, ở ≥ 2 task, trong 30 ngày) hoặc nghiêm trọng.
+2. Đề xuất sửa **nhỏ nhất** vào skill: một dòng checklist, một luật, một ví dụ.
+3. Tạo branch và đưa diff cho bạn duyệt. **Bạn quyết định merge hay không.**
+4. Đánh dấu learning đã xử lý và chuyển vào `archive/`.
 
 Xem nhanh tình hình bằng tay:
 
@@ -230,50 +252,41 @@ python3 .claude/skills/self-improvement/scripts/learnings.py stats --agent code-
 python3 .claude/skills/self-improvement/scripts/learnings.py list  --agent code-analyst --status pending
 ```
 
-### Dung lượng
+Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thường dưới vài MB.
 
-Rất nhỏ. Mỗi learning khoảng 0,5–2 KB, một năm thường dưới vài MB. Learning đã xử lý được chuyển vào `archive/`.
+## 6. Riêng tư và an toàn
 
----
-
-## 5. Riêng tư và an toàn
-
-- **Repo `my-agent` trên GitHub nên để private**, vì `.learnings/` có thể chứa mô tả về các repo mày làm.
+- **Repo `my-agent` trên GitHub nên để private**, vì `.learnings/` có thể chứa mô tả về các repo bạn làm.
 - Skill dặn agent **không chép code nguyên văn, secret hay tên hệ thống nội bộ của công ty** vào learning của `my-agent`. Script tự che các chuỗi trông giống token hay key, nhưng nên thỉnh thoảng xem lại `.learnings/` trước khi commit.
 - Code cụ thể của repo công ty chỉ nằm trong `.analysis/` của chính repo đó. Hãy gitignore nó.
-- Subagent `code-recon` chỉ được ghi file vào `.analysis/`. `analysis-reviewer` không được sửa file nào.
-- Máy mới: chỉ cần clone `my-agent` và chạy `scripts/install.sh`. Thiếu `.learnings/` thì agent vẫn chạy bình thường; nó chỉ cần cho việc cải tiến.
+- `code-recon` chỉ được ghi file vào `.analysis/`. `analysis-reviewer` và `plan-reviewer` không được sửa file nào. `question-reader` không được giao repo.
+- Máy mới: clone `my-agent` và chạy `scripts/install.sh` là đủ. Thiếu `.learnings/` thì agent vẫn chạy bình thường; nó chỉ cần cho việc cải tiến.
 
----
-
-## 6. Gặp trục trặc
+## 7. Xử lý sự cố
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Gõ `/code-analyst` không thấy | Mở session **mới**. Kiểm `! echo $CLAUDE_CONFIG_DIR` có đúng thư mục đã cài không. Kiểm `ls -la <config>/skills`. |
-| `scripts/install.sh` báo `SKIP` | Đã có file hoặc thư mục trùng tên không phải của my-agent. Xem nó là gì rồi tự quyết đổi tên hay xoá. Script không bao giờ tự ghi đè. |
+| Gõ `/code-analyst` không thấy | Mở session **mới**. Kiểm `! echo $CLAUDE_CONFIG_DIR` đúng thư mục đã cài chưa, rồi `ls -la <config>/skills`. |
+| `scripts/install.sh` báo `SKIP` | Đã có file hoặc thư mục trùng tên không phải của my-agent. Xem nó là gì rồi tự quyết đổi tên hay xoá; script không bao giờ tự ghi đè. |
 | Link gãy sau khi di chuyển repo | Chạy lại `scripts/install.sh` từ vị trí mới. |
-| Agent đi thẳng tới giải pháp, không hỏi gì | Có thể nó coi task là rõ ràng. Muốn chắc thì nói "dừng lại, hỏi tao trước khi thiết kế", và ghi learning `clarify.should-have-asked` nếu đúng là lẽ ra phải hỏi. |
-| Câu hỏi khó hiểu | Hỏi lại ngay. Agent sẽ viết lại và ghi learning `clarify.missing-context`. |
-| Báo cáo nói sai về code | Chỉ ra chỗ sai. Agent sửa và ghi learning `evidence.*`. Nếu chỗ sai có trích dẫn hợp lệ thì đó là lỗi suy luận, reviewer lẽ ra phải bắt được, nên báo luôn để ghi learning. |
-| Muốn kiểm trích dẫn bằng tay | `python3 ~/.claude-personal/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/*.md` |
+| Agent đi thẳng tới giải pháp, không hỏi gì | Có thể nó coi task là rõ. Muốn chắc thì nói "dừng lại, hỏi tôi trước khi thiết kế"; nếu đúng là lẽ ra phải hỏi thì bảo nó ghi learning `clarify.should-have-asked`. |
+| Câu hỏi khó hiểu | Hỏi lại ngay. Agent viết lại câu đó và ghi learning `clarify.missing-context`. |
+| Báo cáo nói sai về code | Chỉ ra chỗ sai. Agent sửa và ghi learning `evidence.*`. Nếu chỗ sai có trích dẫn hợp lệ thì đó là lỗi suy luận mà reviewer lẽ ra phải bắt, nên báo luôn để ghi learning. |
+| `code-planner` từ chối lập kế hoạch | Báo cáo chưa `status: reviewed`, nhóm A chưa chốt, hoặc chưa chọn phương án. Chạy `/code-analyst continue <slug>`. |
+| Muốn kiểm trích dẫn bằng tay | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/*.md` |
 
----
-
-## 7. Cấu trúc repo
+## 8. Cấu trúc repo
 
 ```
 my-agent/
 ├── README.md                 # giới thiệu ngắn
 ├── AGENTS.md / CLAUDE.md     # quy ước cho AI khi làm việc trong repo này
 ├── PROTOTYPE.md              # tầm nhìn tổng và lộ trình các agent
-├── docs/
-│   ├── HUONG-DAN.md          # file này
-│   └── agents/code-analyst.md  # thiết kế chi tiết code-analyst
+├── docs/                     # tài liệu, mục lục ở docs/README.md
 ├── .claude/
-│   ├── skills/               # các skill (cách làm)
-│   └── agents/               # các subagent (người làm)
+│   ├── skills/               # skill: code-analyst, code-planner, code-recon, clarify-questions,
+│   │                         #        grounding-check, self-improvement
+│   └── agents/               # subagent: code-recon, question-reader, analysis-reviewer, plan-reviewer
 ├── .learnings/               # learning về cách làm của agent (tự tạo khi có learning đầu tiên)
-├── scripts/install.sh        # cài / gỡ
-└── vendor/                   # mã tham khảo bên thứ ba (self-improving-agent), không cài
+└── scripts/install.sh        # cài / gỡ
 ```

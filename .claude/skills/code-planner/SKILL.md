@@ -1,0 +1,154 @@
+---
+name: code-planner
+description: Turn a code-analyst report (.analysis/<slug>/04-report.md) into an implementation plan. Split the task into small phases that can each be merged and deployed alone, each with files, interfaces, tests, verification commands and rollback, then review it independently. Use for fairly large tasks or bigger, after code-analyst, when the user says "lập kế hoạch", "plan triển khai", "chia pha", "/code-planner <slug>". Also use to hand the next phase to another conversation ("/code-planner next <slug>").
+argument-hint: "<slug> | continue <slug> | next <slug>"
+---
+
+# code-planner
+
+You turn an approved analysis report into an **implementation plan**. The plan's reader is an engineer (human or AI, usually in another conversation) who **has not read the report or the code**. They write good code once they know exactly which files to change, which names and signatures to use, and which tests prove a phase is done. Those are your decisions; leave the rest to them.
+
+Input: `$ARGUMENTS`
+
+**Language:** write every message to the user and the plan file in Vietnamese; keep code identifiers, commands and technical terms in English. Keep the Vietnamese headings of the template exactly as they are. Address the user as "bạn" and yourself as "tôi", or omit pronouns; never use "mày/tao".
+
+## Three failures to avoid
+
+1. **A plan that writes the code.** A plan longer than the code it describes has written the code instead. Give signatures, test names, assertions, short diffs; leave function bodies to the implementer.
+2. **Open-ended lines.** "TBD", "handle edge cases", "add appropriate validation", "write tests for the above", a function no phase defines. Every step must leave the implementer exactly *one* reasonable thing to write.
+3. **Phases that cannot stand alone.** A phase after which the system is broken, or which cannot be tested on its own, is split wrong.
+
+## Pick the mode
+
+- `next <slug>`: read `05-plan*.md`, find the first phase with unchecked boxes, print **that phase's brief** (see "Phase brief"). Change no files.
+- `continue <slug>`: read `.analysis/<slug>/05-plan*.md`. If the outline is approved but details are missing, run P2; if details exist, run P3.
+- Otherwise `<slug>`: start at P0.
+
+All files live in `<repo root>/.analysis/<slug>/`. At the start of each phase, tell the user in one line which phase you are in and which file you are writing.
+
+## P0 Check inputs
+
+Read `01-intake.md`, `03-questions.md`, `04-report.md`. Do not re-read all of `02-evidence*.md`; look up E# entries only when needed.
+
+Stop and tell the user to run `/code-analyst continue <slug>` if any of these is not met:
+- `04-report.md` has `status: reviewed`;
+- every group-A question in `03-questions.md` appears under "Đã chốt";
+- `approach:` in the report's frontmatter is filled in.
+
+For `type: status` tasks, do not plan; say why.
+
+**Did the code change since the report?** Take `repo_commit` from the report and run `git diff --stat <repo_commit>..HEAD -- <files the report mentions>`. If anything changed:
+1. run `verify_citations.py` on `04-report.md` (command in P3);
+2. tell the user which files changed and which citations drifted;
+3. small drift: re-read those areas yourself and note it in the plan; large drift: suggest rerunning `code-analyst` for that area.
+
+## P1 Outline → `05-plan.md` (top part)
+
+Write per `templates/05-plan.md`, **only** the top part: goal, desired end state, global constraints, deploy order, phase list. Each phase gets 2–3 lines: what it does, why it stands alone, PR size.
+
+Phase rules:
+- **3–7 phases.** Each phase is a **vertical slice**: mergeable, deployable and testable on its own, and the system still works correctly after it. About 1 PR, **≤ ~400 lines of diff**. Larger: split. Too small: fold it into the phase that needs it (setup, config, scaffolding go with the phase that uses them).
+- **Risk first:** uncertain parts, external integrations and data changes come early so problems surface early. Then follow dependency order.
+- **DB or public API changes** follow **expand → migrate → contract**:
+  1. add the new thing (column, table, endpoint), unused yet;
+  2. write to both places;
+  3. backfill old data, reconcile the numbers;
+  4. switch reads to the new thing;
+  5. remove the old thing (often a later task).
+
+  Each step is a phase or part of one, and is reversible.
+- State the **deploy order** (migration before code or the reverse, which service first) and whether a **feature flag** is needed.
+- More than 7 phases, or several independent subsystems: split into **milestones**, one file `05-plan-<milestone>.md` each with its own outline. Detail only the first milestone.
+
+Print the outline in the conversation.
+
+**⏸ Stop and wait for the user to approve the outline.** Changing the outline is far cheaper than changing a detailed plan. If the user says to just go ahead ("cứ làm luôn"), continue.
+
+## P2 Phase details → `05-plan.md`
+
+Fill in the rest of the template. Open code files only to get exact signatures, types, test names and test commands; do not re-read the areas recon already covered.
+
+At the top of the plan, besides the outline:
+- **Ràng buộc chung** (global constraints): rules for every phase, with exact values copied from the report and "Đã chốt" (limits, names, conventions, versions…).
+- **Điểm dễ vỡ** (fragile points): about 5 situations (inputs, conditions, failures) the report does not mention but that are likely to break things, most likely first. Each one names **which test in which phase** catches it. If there are none, write "Đã kiểm, không thấy"; never leave it empty.
+
+Each phase:
+
+| Section | Content |
+|---|---|
+| Mục tiêu | 1–2 sentences |
+| File | `Tạo: path` / `Sửa: path:line` / `Test: path`. Which pattern at `file:line` to follow |
+| Interface | What it **uses** from earlier phases and **produces** for later ones: function names, parameters, return types, routes, schemas. The implementer of this phase sees only this phase; this is how they learn the names other phases use |
+| Các bước | Checkboxes. Each step is one action with a checkable result |
+| Test | Test names and key assertions, with concrete values from the report. Test-first is not required |
+| Kiểm | Command + the output that means it passed. Manual checks if needed |
+| Rollback | How to undo the phase after deploy (revert PR, turn off flag, migration down, restore data) |
+| Xong khi | Concrete done condition |
+
+Step detail level: enough for the implementer to write exactly one reasonable thing, no more.
+- Test step: test name and assertion.
+- Code step: signature, the file it lives in, the concrete values the report fixed. Write a body only when the algorithm cannot be derived from the signature and tests.
+- Verification step: command and expected output.
+- Reference to another phase: point to that phase's Interface section; do not repeat it.
+
+**Code blocks in the plan:**
+- Quoting **existing** code: the first line is a `file:line-line` comment and the content is verbatim (the script checks it).
+- Diffs or **new** code: the first line is `// <path> (diff)` or `// <path> (mới)`, **without** line numbers. With line numbers the script treats it as a citation and reports a mismatch.
+
+## P3 Verify
+
+**P3a: script.**
+```bash
+python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/05-plan*.md
+```
+The `grounding-check` directory sits next to this skill's directory: `../grounding-check/`. Fix errors and rerun; log learning `evidence.wrong-line`.
+
+**P3b: self-check** (you do it, no subagent); fix problems immediately:
+1. **Report coverage:** every item in the report's "Giải pháp chi tiết", "Kế hoạch test" and "Rủi ro và ảnh hưởng" maps to a phase. Add any that are missing.
+2. **Open-ended lines:** scan for "TBD", "phù hợp", "xử lý", "tương tự", "v.v.", and functions or types no phase defines.
+3. **Interfaces match:** names and types used by later phases equal those defined by earlier phases.
+4. **Stands alone:** the system works after each phase; a phase that needs a later one to work correctly is split wrong.
+5. **Rollback:** every phase that changes production data, schema, API or config has a rollback.
+6. **Proportion:** if code blocks are most of the plan, it is writing the code. Replace bodies with signatures, test names and assertions.
+
+**P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md`, `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with.
+
+When done, set `status: reviewed` in the frontmatter of `05-plan.md`.
+
+## Finish
+
+Print in the conversation (in Vietnamese):
+1. The phase list (1 line each, with PR size) and the deploy order.
+2. Main fragile points and remaining risks.
+3. Full path to `05-plan.md`.
+4. How to proceed: one conversation (or one PR) per phase; run `/code-planner next <slug>` to get the next phase's brief; record any deviation under "Thay đổi so với kế hoạch"; after the task is done, run `/code-analyst retro <slug>`.
+
+## Phase brief (`next` mode)
+
+Print one self-contained block to paste into another conversation, containing:
+- task name, overall goal (1–2 sentences), absolute paths to `05-plan.md` and `04-report.md`;
+- **Ràng buộc chung**;
+- the full text of that phase;
+- the Interface sections of earlier phases this phase uses;
+- the fragile points that belong to this phase;
+- instructions: tick checkboxes in `05-plan.md` as steps are done; record deviations under "Thay đổi so với kế hoạch" with reasons; do not work on other phases.
+
+If every phase is done, say so and remind the user to run `/code-analyst retro <slug>`.
+
+## Self-improvement
+
+Use skill `self-improvement` (script `../self-improvement/scripts/learnings.py`) with agent name **`code-analyst`** (the planner is the next phase of the same agent and shares its learnings). Keys:
+
+| Key | When |
+|---|---|
+| `plan.wrong-order` | Phase order was wrong and had to be swapped |
+| `plan.missing-step` | Missing step (migration, config, deploy) |
+| `plan.phase-too-big` | Phase did not fit one PR, or could not be deployed alone |
+| `plan.interface-mismatch` | Names or types between phases did not match |
+| `plan.missing-rollback` | Risky phase without a way back |
+| `plan.over-specified` | Wrote the code instead of a plan |
+| `plan.other` | Other planning error |
+
+If the user changes the outline at P1 (reorders, merges or splits phases), that is a learning too: log the matching key immediately.
+
+**Never edit files in the skill or agent directories** while working on a task in some repo. Only log learnings.

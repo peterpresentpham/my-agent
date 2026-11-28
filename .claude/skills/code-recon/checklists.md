@@ -1,35 +1,35 @@
-# Checklist dò code theo loại task
+# Recon checklists by task type
 
-Dùng thêm vào chiến lược chung trong `SKILL.md`. Mục nào không áp dụng thì ghi "N/A + lý do" trong nhật ký dò.
+Use on top of the general strategy in `SKILL.md`. For items that do not apply, write "N/A + reason" in the "Nhật ký dò" section.
 
-<!-- Self-improvement: các dòng thêm từ learning ghi kèm (learning: <id>) ở cuối dòng. -->
+<!-- Self-improvement: lines added from learnings end with (learning: <id>). -->
 
 ## feature
-- [ ] Chỗ người dùng sẽ chạm tới tính năng (màn hình, route, API, lệnh CLI) đã tồn tại chưa
-- [ ] Tính năng tương tự nhất trong repo, để đi theo pattern của nó
-- [ ] Model/schema hiện có có đủ field chưa, hay cần migration
-- [ ] Quyền và phân quyền: kiểm ở đâu (middleware, guard, policy)
-- [ ] Validation input: ở client, server, hay cả hai
-- [ ] i18n/chuỗi hiển thị: đặt ở đâu
-- [ ] Feature flag: repo có cơ chế bật/tắt tính năng không
-- [ ] Analytics/logging: tính năng tương tự có bắn event không
+- [ ] Does the place where users will reach the feature (screen, route, API, CLI command) already exist
+- [ ] The most similar existing feature in the repo, to follow its pattern
+- [ ] Do existing models/schemas have the needed fields, or is a migration needed
+- [ ] Permissions and authorization: where are they checked (middleware, guard, policy)
+- [ ] Input validation: client, server, or both
+- [ ] i18n/display strings: where they live
+- [ ] Feature flags: does the repo have an on/off mechanism
+- [ ] Analytics/logging: do similar features emit events
 
 ## bug
-- [ ] Tái hiện: đường đi từ hành động người dùng tới chỗ lỗi
-- [ ] Code sinh ra giá trị sai, và code *hiển thị* hoặc *dùng* giá trị đó
-- [ ] Lịch sử: commit gần nhất đụng vào vùng này (`git log -p -5 -- <file>`)
-- [ ] Test hiện có có bao trường hợp lỗi không; vì sao test không bắt được
-- [ ] Những chỗ khác cùng mắc pattern lỗi này (grep cùng cách viết)
-- [ ] Xử lý lỗi, giá trị null, giá trị biên, timezone, làm tròn số, race condition
+- [ ] Reproduction: the path from the user action to the failing place
+- [ ] The code that produces the wrong value, and the code that *displays* or *uses* it
+- [ ] History: the latest commits touching this area (`git log -p -5 -- <file>`)
+- [ ] Do existing tests cover the failing case; why did tests not catch it
+- [ ] Other places with the same bug pattern (grep the same idiom)
+- [ ] Error handling, null values, boundary values, timezones, rounding, race conditions
 
 ## refactor
-- [ ] Mọi chỗ dùng symbol sẽ đổi: grep tên, import, re-export, chuỗi tên động
-- [ ] API công khai hoặc contract với bên ngoài (REST, event schema, package export)
-- [ ] Độ phủ test của vùng sắp refactor
-- [ ] Code sinh tự động hoặc config tham chiếu tới tên sắp đổi
+- [ ] Every use of the symbols to change: grep names, imports, re-exports, dynamic string names
+- [ ] Public APIs or contracts with the outside (REST, event schemas, package exports)
+- [ ] Test coverage of the area to refactor
+- [ ] Generated code or config that references the names to change
 
 ## status
-- [ ] Kiến trúc tổng quát của vùng: module, ranh giới, luồng dữ liệu chính
-- [ ] Mức độ test và chất lượng test
-- [ ] Nợ kỹ thuật thấy được: TODO/FIXME, code trùng lặp, hàm quá dài, phụ thuộc cũ
-- [ ] Điểm rủi ro: không có test + thay đổi nhiều (`git log --format= --name-only | sort | uniq -c | sort -rn | head`)
+- [ ] Overall architecture of the area: modules, boundaries, main data flows
+- [ ] Amount and quality of tests
+- [ ] Visible technical debt: TODO/FIXME, duplication, very long functions, outdated dependencies
+- [ ] Risk hotspots: no tests + frequent changes (`git log --format= --name-only | sort | uniq -c | sort -rn | head`)

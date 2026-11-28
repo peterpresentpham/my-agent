@@ -11,6 +11,12 @@ repo_commit: <git rev-parse --short HEAD>
 |---|---|
 | `<path>` | <vai trò> |
 
+## Trả lời câu hỏi nghiên cứu
+
+| # | Câu hỏi (rút gọn) | Trả lời ngắn | Bằng chứng | Trạng thái |
+|---|---|---|---|---|
+| R1 | <câu hỏi> | <1–2 câu> | E1, E3 | đã trả lời / một phần / chưa |
+
 ## Bằng chứng
 
 ### E1: <khẳng định, một câu>

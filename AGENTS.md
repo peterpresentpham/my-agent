@@ -9,11 +9,12 @@ Personal repo of agents and skills shared across all projects. Overall design: `
 - `.learnings/<agent>/`: raw learnings written by conversations, one file per learning.
 - `evals/<agent>/`: eval cases.
 - `scripts/install.sh`: symlinks skills and agents into the user's Claude Code config dir.
-- `vendor/`: third-party source, for reference only; never installed.
+- `docs/external-skills.md`: third-party skills and agents reviewed (links only; do not vendor third-party code).
 
 ## Rules
 
-- **Language:** the user writes in Vietnamese. Reply and write user-facing docs in Vietnamese; keep code identifiers, commands and technical terms in English.
+- **Language:** the user writes in Vietnamese. Reply and write user-facing docs in Vietnamese; keep code identifiers, commands and technical terms in English. Address the user as "bạn"/"tôi" or omit pronouns; never "mày/tao".
+- **Skill and agent language:** instruction files (`.claude/skills/*/SKILL.md`, checklists, `.claude/agents/*.md`) are written in **English** (fewer tokens, more reliable instruction-following), and each one tells the agent to talk to the user and write output files in Vietnamese. **Templates** (`templates/*.md`) are the skeletons of files the user reads, so they stay in **Vietnamese**. Template headings quoted by skills or scripts (e.g. "Đã chốt", "Cách hiểu task", "Thay đổi so với kế hoạch", `Nguồn:`/`Trích:`) must stay identical in both places.
 - **Skills are live everywhere:** they are symlinked into the user config, so editing a skill changes behavior in every conversation. Only edit skills in a session working *on this repo*, with a stated reason (a learning id or a user request), and describe the change in the commit message.
 - **Scripts:** Python 3.9+, standard library only.
 - **Privacy:** never commit secrets or verbatim code from company repos into `.learnings/`.

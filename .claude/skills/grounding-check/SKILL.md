@@ -1,35 +1,37 @@
 ---
 name: grounding-check
-description: Kiểm bằng script rằng mọi trích dẫn file:dòng và đoạn code trích trong một file Markdown (báo cáo, sổ bằng chứng, câu hỏi) có tồn tại thật trong repo. Dùng sau khi viết bất kỳ tài liệu nào khẳng định điều gì đó về code, trước khi đưa cho người dùng.
+description: Verify with a script that every file:line citation and quoted code snippet in a Markdown file (report, evidence ledger, questions, plan) really exists in the repo. Use after writing any document that makes claims about code, before handing it to the user.
 ---
 
 # grounding-check
 
-Chạy:
+Run:
 
 ```bash
-python3 <thư mục skill này>/scripts/verify_citations.py --root <repo root> <file.md> [file.md ...]
+python3 <this skill dir>/scripts/verify_citations.py --root <repo root> <file.md> [file.md ...]
 ```
 
-Tuỳ chọn:
-- `--slack N`: cho phép trích đoạn lệch tối đa N dòng so với range đã ghi (mặc định 3).
-- `--json`: in kết quả dạng JSON.
+Options:
+- `--slack N`: allow a quote to be off by up to N lines from the cited range (default 3).
+- `--json`: print results as JSON.
 
-Script kiểm, cho mỗi file Markdown:
-1. **Mọi trích dẫn** `path:dòng` hoặc `path:dòng-dòng` (nằm trong backtick, hoặc ở dòng comment đầu code block): file có tồn tại không (tính từ `--root`), dòng có nằm trong độ dài file không.
-2. **Mọi trích đoạn** gắn với một trích dẫn:
-   - code block có dòng đầu chứa trích dẫn, kiểu `// src/a.ts:10-14`;
-   - code block hoặc inline code ngay sau dòng `Trích:`, khi trích dẫn nằm ở dòng `Nguồn:` ngay trước đó;
+For each Markdown file the script checks:
+1. **Every citation** `path:line` or `path:line-line` (inside backticks, or on the first comment line of a code block): the file exists (relative to `--root`) and the lines are within the file's length.
+2. **Every quote** attached to a citation:
+   - a code block whose first line contains a citation, like `// src/a.ts:10-14`;
+   - a code block or inline code right after a `Trích:` (or `Quote:`) line, when the citation is on the `Nguồn:` (or `Source:`) line just before it.
 
-   Từng dòng của trích đoạn (bỏ khoảng trắng thừa, bỏ dòng `...`) phải có mặt trong file thật, trong khoảng `[đầu − slack, cuối + slack]`.
+   Every line of the quote (whitespace normalized, `...` lines skipped) must appear in the real file within `[start − slack, end + slack]`.
 
-Exit code: `0` khi mọi thứ đúng, `1` khi có lỗi, `2` khi dùng sai lệnh.
+Exit code: `0` when everything is correct, `1` on errors, `2` on wrong usage.
 
-Script không kiểm được *ý nghĩa* của khẳng định, chỉ kiểm được nguồn có thật. Việc kiểm ý nghĩa là của reviewer.
+The script cannot check the *meaning* of a claim, only that the source is real. Checking meaning is the reviewer's job.
 
-Gặp lỗi:
-- `FILE_NOT_FOUND`: đường dẫn sai. Tìm lại bằng Glob, sửa đường dẫn tính từ repo root.
-- `LINE_OUT_OF_RANGE`: dòng vượt quá độ dài file. Mở lại file, lấy số dòng từ output của Read.
-- `SNIPPET_MISMATCH`: trích đoạn không khớp. Mở lại đúng vùng rồi chép nguyên văn. Nếu code đã đổi sau khi đọc thì đọc lại và cập nhật cả khẳng định.
+A code block with new code or a diff must not carry `path:line` on its first line (write `// path (diff)` instead), or it will be checked as a quote.
 
-Lỗi nào cũng ghi learning `evidence.wrong-line`. Nếu hoá ra khẳng định dựa trên thứ chưa đọc thì ghi `evidence.unread-claim`.
+On errors:
+- `FILE_NOT_FOUND`: wrong path. Find it again with Glob and fix the path relative to the repo root.
+- `LINE_OUT_OF_RANGE`: line beyond the file's length. Reopen the file and take line numbers from the Read output.
+- `SNIPPET_MISMATCH`: the quote does not match. Reopen that exact area and copy it verbatim. If the code changed since you read it, re-read and update the claim as well.
+
+Log learning `evidence.wrong-line` for every error. If the claim turns out to rest on something never read, log `evidence.unread-claim`.

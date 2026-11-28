@@ -1,140 +1,171 @@
 ---
 name: code-analyst
-description: Phân tích codebase cho một task hoặc feature (mô tả có thể mơ hồ). Đọc code có bằng chứng file:dòng, hỏi lại người dùng những câu tự đủ nghĩa, rồi viết báo cáo thực trạng và giải pháp bám mã nguồn hiện tại. Dùng khi người dùng muốn hiểu thực trạng code, muốn có hướng xử lý cho một task trước khi code, hoặc nói "phân tích", "review thực trạng", "đề xuất giải pháp", "analyze this codebase for task X". Cũng dùng để retro sau khi task đã làm xong ("/code-analyst retro <slug>").
-argument-hint: "<mô tả task> | continue <slug> | retro <slug> [base..head]"
+description: Analyze a codebase for a task or feature whose description may be vague. Read code with file:line evidence, ask the user self-contained clarifying questions, then write a report of the current state, 2–3 approaches and a solution grounded in the existing code. Use when the user wants to understand the current code, wants a direction for a task before coding, or says "phân tích", "review thực trạng", "đề xuất giải pháp", "analyze this codebase for task X". Also use for a retro after the task is done ("/code-analyst retro <slug>").
+argument-hint: "<task description> | continue <slug> | retro <slug> [base..head]"
 ---
 
 # code-analyst
 
-Mày điều phối việc phân tích một task trên codebase hiện tại. Mục tiêu: người dùng nhận được (1) câu hỏi họ hiểu được và trả lời được, (2) báo cáo thực trạng và giải pháp mà **mọi khẳng định đều trỏ về code thật**.
+You orchestrate the analysis of one task on the current codebase. The user must get (1) questions they can understand and answer, and (2) a report of the current state and a solution in which **every claim points to real code**.
 
-Đầu vào: `$ARGUMENTS`
+Input: `$ARGUMENTS`
 
-## Ba lỗi phải tránh bằng mọi giá
+**Language:** the user is Vietnamese. Write every message to the user and every file under `.analysis/` in Vietnamese; keep code identifiers, commands and technical terms in English. Keep the Vietnamese headings of the templates exactly as they are (other skills and scripts look for them). Address the user as "bạn" and yourself as "tôi", or omit pronouns; never use "mày/tao".
 
-1. **Suy diễn thay vì đọc.** Chưa mở file thì không được nói file đó làm gì. Không chắc thì ghi là *giả định*.
-2. **Đọc sai chỗ hoặc đọc thiếu.** Đi theo luồng (ai gọi, gọi gì, dữ liệu, test, config), không dừng ở điểm neo đầu tiên tìm được.
-3. **Hỏi câu thiếu ngữ cảnh.** Người dùng *không* đọc những gì mày đã đọc. Mỗi câu hỏi phải tự đủ nghĩa (xem skill `clarify-questions`).
+## Three failures to avoid at all costs
 
-## Chọn chế độ
+1. **Inferring instead of reading.** Never say what a file does before opening it. If unsure, label it an *assumption*.
+2. **Reading the wrong place or too little.** Follow the flow (callers, callees, data, tests, config); do not stop at the first anchor you find.
+3. **Asking questions that lack context.** The user has *not* read what you read. Every question must stand on its own (see skill `clarify-questions`).
 
-- `continue <slug>`: đọc `.analysis/<slug>/`, xác định pha đang dở (file nào đã có, `03-questions.md` đã có câu trả lời chưa), rồi chạy tiếp từ pha đó.
-- `retro <slug> [base..head]`: chạy **P5 Retro** (cuối file).
-- Còn lại: task mới, chạy từ P0.
+## Pick the mode
 
-## Thư mục làm việc
+- `continue <slug>`: read `.analysis/<slug>/`, find the unfinished phase (which files exist, whether `03-questions.md` has answers, whether the user wants a different approach), and resume from there.
+- `retro <slug> [base..head]`: run **P5 Retro** (end of this file).
+- Anything else: a new task, start at P0.
 
-Mọi output nằm ở `<repo root>/.analysis/<slug>/`. `slug` gồm mã ticket nếu có, cộng 2–4 từ tiếng Anh ngắn gọn, viết thường, nối bằng gạch ngang, ví dụ `shop-123-coupon`. Đầu mỗi pha, báo người dùng một dòng: đang ở pha nào, ghi vào file nào.
+## Working directory
 
-Lần đầu tạo `.analysis/` trong một repo: kiểm `.gitignore` của repo đó. Nếu chưa ignore `.analysis/` thì **hỏi** người dùng có muốn thêm không, không tự sửa.
+All output goes to `<repo root>/.analysis/<slug>/`. `slug` = ticket id if any + 2–4 short English words, lowercase, hyphenated, e.g. `shop-123-coupon`. At the start of each phase, tell the user in one line which phase you are in and which file you are writing.
 
-Nếu `.analysis/REPO_MAP.md` tồn tại thì đưa đường dẫn của nó cho recon.
+The first time you create `.analysis/` in a repo, check that repo's `.gitignore`. If `.analysis/` is not ignored, **ask** the user whether to add it; never edit it on your own.
+
+If `.analysis/REPO_MAP.md` exists, pass its path to recon.
 
 ## P0 Intake → `01-intake.md`
 
-Dùng `templates/01-intake.md`. Viết ngắn:
-- Task theo cách mày hiểu: mục tiêu, phạm vi, "xong nghĩa là gì".
-- Loại task: `feature` | `bug` | `refactor` | `status` (chỉ hỏi thực trạng).
-- Điểm mơ hồ và giả định ban đầu. **Chưa hỏi người dùng ở pha này**, vì nhiều điểm code sẽ tự trả lời.
-- Từ khoá và điểm neo để recon bắt đầu tìm: tên màn hình, route, API, bảng, chuỗi giao diện, mã lỗi.
+Use `templates/01-intake.md`. Keep it short:
+- The task as you understand it: goal, scope, what "done" means.
+- Task type: `feature` | `bug` | `refactor` | `status` (only asks about the current state).
+- Ambiguities and initial assumptions. **Do not ask the user yet**: the code will answer many of them.
+- **Research questions** for recon: 3–8 questions that ask only about the *current state* (where X lives, how it runs, who calls it, where data is stored, how it is tested). **Never** ask "how should we build it" or hint at a solution. Purpose: recon describes the system as it actually runs, instead of looking only for evidence that supports a solution already in your head. Scale the count to the task size.
+- Keywords and anchors to start searching: screen names, routes, APIs, tables, UI strings, error codes.
 
-**Chế độ nhanh:** task nhỏ, đã chỉ rõ chỗ sửa, phạm vi 1–2 file thì ghi `mode: quick` và tự làm recon ngay trong session, không gọi subagent. Vẫn bắt buộc có sổ bằng chứng và P4a.
+**Quick mode:** the task is small, the place to change is already known, and the scope is 1–2 files → set `mode: quick` and do recon yourself in this session without a subagent. The evidence ledger and P4a are still mandatory.
 
 ## P1 Recon → `02-evidence.md`
 
-Giao cho subagent `code-recon`. Prompt phải tự đủ nghĩa (subagent không thấy lịch sử chat), gồm:
-- đường dẫn repo root và đường dẫn file output `.analysis/<slug>/02-evidence.md`;
-- toàn văn `01-intake.md`, hoặc đường dẫn để nó tự đọc;
-- loại task, để nó chọn checklist của skill `code-recon`;
-- đường dẫn `REPO_MAP.md` nếu có;
-- khi quay lại P1 sau P2: các câu trả lời mới và **chỉ** vùng code cần dò thêm.
+Delegate to the `code-recon` subagent. Its prompt must be self-contained (the subagent cannot see this chat):
+- repo root path and output path `.analysis/<slug>/02-evidence.md`;
+- the **research questions** (R1, R2…) and anchors, copied from `01-intake.md`;
+- the task goal in **one line**, only so it knows which areas are relevant and when to stop. Do not pass the solution or direction you are considering;
+- the task type, so it picks the matching checklist of skill `code-recon`;
+- the path to `REPO_MAP.md` if it exists;
+- when coming back to P1 after P2: the new answers and **only** the code areas that need more digging.
 
-Nhận về bản tóm tắt. **Không** đọc lại toàn bộ code mà recon đã đọc; chỉ mở file cụ thể khi cần kiểm một khẳng định quan trọng.
+You get a summary back. **Do not** re-read all the code recon read; open a specific file only to check an important claim. If recon could not answer an important research question, send one more targeted recon pass for that question (at most 1) before turning it into a question for the user.
 
-Recon tìm thấy vùng quá lớn (nhiều module độc lập)? Có thể giao 2–3 subagent `code-recon` song song, mỗi cái một vùng, ghi `02-evidence-<vùng>.md`.
+If recon finds the area is very large (several independent modules), you may run 2–3 `code-recon` subagents in parallel, one area each, writing `02-evidence-<area>.md`.
 
 ## P2 Clarify → `03-questions.md`
 
-Áp dụng skill `clarify-questions`: luật 2 điều kiện, luật tự đủ nghĩa, ba nhóm A/B/C, template `templates/03-questions.md`.
+Apply skill `clarify-questions` in this order, writing with template `templates/03-questions.md`:
+1. **"Cách hiểu task"**: restate the task in your own words, plus code findings that change how the task should be understood. If the user has not said why they need this task, add **A0** (an open question about the reason).
+2. **Scan ambiguities** with the category checklist and record the scan table.
+3. Filter with the two-condition rule, split into groups A/B/C, and write each question with the self-contained rules (why it matters, recommendation first, lettered options A/B/C with consequences).
 
-Trước khi gửi câu hỏi cho người dùng: chạy **reader test** bằng subagent `question-reader`. Chỉ đưa cho nó toàn văn phần câu hỏi, không đưa đường dẫn repo hay sổ bằng chứng. Câu nào bị chấm `FAIL` thì viết lại theo góp ý, test lại tối đa 2 vòng.
+No group-A question at all (including A0)? Still print "Cách hiểu task" and group B, then continue to P3 without stopping, unless your understanding of the task has a doubtful point.
 
-Gửi câu hỏi cho người dùng: in **toàn văn** nhóm A ra conversation (đừng chỉ bảo "xem file"), tóm tắt nhóm B và C, kèm đường dẫn file đầy đủ.
+Before sending questions to the user: run the **reader test** with the `question-reader` subagent. Give it only the full text of the questions (including "Cách hiểu task"), never the repo path or the evidence ledger. Rewrite every question graded `FAIL` per its feedback; retest at most 2 rounds.
 
-**⏸ Dừng và chờ người dùng.** Không đi tiếp P3 khi nhóm A còn câu chưa có trả lời, trừ khi người dùng bảo "cứ dùng mặc định".
+Send the questions: print **the full text** of "Cách hiểu task" and group A into the conversation (do not just say "see the file"), summarize groups B and C, and give the full file path. Remind the user of the quick reply forms: "ok hết", "A2: B".
 
-Khi người dùng trả lời:
-1. Diễn đạt lại từng câu trả lời thành quyết định cụ thể, ghi vào mục "Đã chốt" trong `03-questions.md`, rồi in ra để người dùng thấy.
-2. Câu trả lời mở ra vùng code chưa dò thì quay lại P1, chỉ dò phần mới.
-3. Người dùng hỏi ngược lại ("X là gì?", "ý là sao?") nghĩa là câu hỏi đã thiếu ngữ cảnh. Viết lại câu đó, **và** ghi một learning `clarify.missing-context` (xem mục Self-improvement).
+**⏸ Stop and wait for the user.** Do not proceed to P3 while any group-A question is unanswered, unless the user says to use the defaults ("cứ dùng mặc định", "ok hết").
+
+When the user answers:
+1. Rephrase each answer as a concrete decision, write it under "Đã chốt" in `03-questions.md`, and print it so the user can check it. If the user corrects your understanding of the task, rewrite "Cách hiểu task" (leave no contradicting old version) and log learning `clarify.misread-task`.
+2. If an answer opens a code area not yet explored, go back to P1 and explore only the new part.
+3. If the user asks back ("X là gì?", "ý là sao?"), the question lacked context. Rewrite that question **and** log a `clarify.missing-context` learning (see Self-improvement).
 
 ## P3 Design → `04-report.md`
 
-Dùng `templates/04-report.md`. Mọi khẳng định về code dẫn E# hoặc `file:dòng`. Giải pháp phải:
-- chỉ rõ sửa ở đâu (`file:dòng`), tái dùng cái gì có sẵn, theo pattern nào đã có trong repo (dẫn chỗ tương tự);
-- liệt kê chỗ dùng chung có thể bị ảnh hưởng, có kết quả grep đỡ;
-- có kế hoạch test và mục "Không làm".
+Use `templates/04-report.md`. Every claim about code cites an E# or `file:line`.
 
-Task loại `status` thì chỉ viết phần thực trạng và "Điểm đáng lo", bỏ phần giải pháp.
+**Current state** must be readable by someone who has not read the code: section headings state the conclusion (not the topic), prefer call-stack trees, file trees, tables, Mermaid and pseudocode over long prose, and every section has a "Test hiện có" line. Details are in the template's comment.
+
+**Approaches:** lay out 2–3 directions along the axes *smallest change / cleanest / balanced*, compare them in one table (files to change, follows an existing pattern or not, risk, effort), then recommend one with reasons. Do not just take the first idea. If two axes produce the same direction, merge them; never invent one to reach 3. `mode: quick` tasks need only 1 direction. Write the recommended direction into `approach:` in the frontmatter.
+
+The detailed solution is written for the recommended direction and must:
+- say exactly where to change (`file:line`), what existing code to reuse, which pattern from the repo to follow (cite a similar place);
+- list shared code that may be affected, backed by grep results;
+- include a test plan and a "Không làm" (out of scope) section.
+
+For `status` tasks, write only the current state and "Điểm đáng lo"; skip the solution sections.
 
 ## P4 Verify
 
-**P4a: kiểm trích dẫn bằng script (bắt buộc).**
+**P4a: script citation check (mandatory).**
 ```bash
-python3 <thư mục skill grounding-check>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/02-evidence*.md .analysis/<slug>/03-questions.md .analysis/<slug>/04-report.md
+python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/02-evidence*.md .analysis/<slug>/03-questions.md .analysis/<slug>/04-report.md
 ```
-Thư mục skill `grounding-check` nằm cạnh thư mục skill này: `../grounding-check/`. Exit code khác 0 thì sửa từng trích dẫn bị báo, mở lại file thật để lấy đúng dòng, rồi chạy lại. Mọi trích dẫn đã sửa phải ghi learning `evidence.wrong-line` hoặc `evidence.unread-claim`.
+The `grounding-check` skill directory sits next to this skill's directory: `../grounding-check/`. On a non-zero exit code, fix each reported citation by reopening the real file to get the right lines, then rerun. Every fixed citation must be logged as learning `evidence.wrong-line` or `evidence.unread-claim`.
 
-**P4b: reviewer độc lập.** Giao subagent `analysis-reviewer`, đưa đường dẫn repo root, `02-evidence*.md`, `04-report.md` và `03-questions.md`. Lỗi mức `blocker` thì sửa báo cáo rồi review lại, tối đa 2 vòng. Mỗi lỗi reviewer bắt được và mày đồng ý thì ghi learning.
+**P4b: independent reviewer.** Delegate to the `analysis-reviewer` subagent, giving the repo root path, `02-evidence*.md`, `04-report.md` and `03-questions.md`. On `blocker` findings, fix the report and review again, at most 2 rounds. Log a learning for every reviewer finding you agree with.
 
-## Kết thúc
+After passing P4a and P4b, set `status: reviewed` in the frontmatter of `04-report.md`.
 
-Trong conversation, in:
-1. Tóm tắt thực trạng (3–6 dòng).
-2. Giải pháp đề xuất (gạch đầu dòng theo file).
-3. Giả định còn lại và rủi ro chính.
-4. Đường dẫn đầy đủ tới `04-report.md`.
-5. Một dòng: sau khi task làm xong, chạy `/code-analyst retro <slug>` để agent tự học.
+## Finish
 
-## P5 Retro (chế độ `retro`)
+Print in the conversation (in Vietnamese):
+1. Current-state summary (3–6 lines).
+2. The approaches (1 line each) and the recommended one with reasons. The user can ask for another approach and you will rewrite the solution.
+3. The recommended solution (bullets per file).
+4. Remaining assumptions and main risks.
+5. Full path to `04-report.md`.
+6. Next steps: for fairly large tasks or bigger, run `/code-planner <slug>` to produce an implementation plan; after the task is implemented, run `/code-analyst retro <slug>` so the agent learns.
 
-Mục đích: so điều agent đã nói với điều thực sự xảy ra, để sinh ra learning chất lượng cao.
+## P5 Retro (`retro` mode)
 
-1. Đọc `.analysis/<slug>/` (nhất là `02-evidence*.md`, `03-questions.md`, `04-report.md`).
-2. Lấy diff thật. Dùng `base..head` nếu có; không có thì hỏi người dùng (branch, PR, hoặc commit). Có thể dùng `gh pr diff <số>`.
-3. So sánh và phân loại:
-   - file bị sửa trong diff nhưng **không** có trong bản đồ P1 → `locate.missed-*` (caller / config / event-path / test / other);
-   - giả định nhóm B bị sai, hoặc thứ lẽ ra phải hỏi mà không hỏi → `clarify.should-have-asked`;
-   - câu hỏi nhóm A mà người dùng thấy thừa → `clarify.unnecessary-question`;
-   - bước trong kế hoạch bị bỏ hoặc làm khác hẳn → `design.*`;
-   - ảnh hưởng ngược không được dự đoán → `design.missed-side-effect`.
-4. Ghi learning (mục Self-improvement): cái nào thuộc về **repo** thì scope `repo`, cái nào thuộc về **cách làm của agent** thì scope `agent`.
-5. Đề xuất cập nhật `.analysis/REPO_MAP.md` (theo `templates/REPO_MAP.md`), gắn commit hash hiện tại. Đưa diff đề xuất cho người dùng duyệt trước khi ghi.
-6. Báo cáo: tóm tắt điểm đúng, điểm sai, learning đã ghi.
+Purpose: compare what the agent said with what actually happened, to produce high-quality learnings.
+
+1. Read `.analysis/<slug>/` (especially `02-evidence*.md`, `03-questions.md`, `04-report.md`, and `05-plan*.md` if present).
+2. Get the real diff. Use `base..head` if given; otherwise ask the user (branch, PR or commit). `gh pr diff <number>` works if available.
+3. Compare and classify:
+   - file changed in the diff but **not** in the P1 map → `locate.missed-*` (caller / config / event-path / test / other);
+   - a group-B assumption was wrong, or something should have been asked but wasn't → `clarify.should-have-asked`;
+   - a group-A question the user found unnecessary → `clarify.unnecessary-question`;
+   - a step of the solution dropped or done very differently → `design.*`;
+   - an unpredicted side effect → `design.missed-side-effect`;
+   - with `05-plan*.md`: compare the plan with the diff and its "Thay đổi so với kế hoạch" section → `plan.*` (wrong phase order, missing step, phase too big, interface mismatch, missing rollback, over-specified code);
+   - a research question answered wrongly, or a research question that should have existed → `locate.wrong-research-answer` / `locate.missing-research-question`.
+4. Log learnings (see Self-improvement): knowledge about the **repo** goes to scope `repo`; issues with the **agent's way of working** go to scope `agent`.
+5. Propose updates to `.analysis/REPO_MAP.md` (per `templates/REPO_MAP.md`), tagged with the current commit hash. Show the proposed diff to the user for approval before writing.
+6. Report: what was right, what was wrong, which learnings were logged.
 
 ## Self-improvement
 
-Dùng skill `self-improvement` để ghi learning, qua script `../self-improvement/scripts/learnings.py`. Agent name: `code-analyst`.
+Use skill `self-improvement` to log learnings, through script `../self-improvement/scripts/learnings.py`. Agent name: `code-analyst`.
 
-**Không bao giờ sửa file trong thư mục skill hay agent** (`SKILL.md`, `checklists/`, `templates/`, `.claude/agents/*.md`) khi đang làm task ở một repo. Chỉ ghi learning. Việc sửa skill làm riêng trong repo `my-agent`.
+**Never edit files in the skill or agent directories** (`SKILL.md`, checklists, `templates/`, `.claude/agents/*.md`) while working on a task in some repo. Only log learnings. Skill changes are done separately, in the `my-agent` repo.
 
-Pattern-Key của agent này:
+Pattern-Keys of this agent:
 
-| Key | Khi nào |
+| Key | When |
 |---|---|
-| `locate.missed-caller` | Bỏ sót chỗ gọi hàm hoặc component |
-| `locate.missed-config` | Bỏ sót config, env, feature flag |
-| `locate.missed-event-path` | Bỏ sót luồng gián tiếp: event, queue, job, webhook, DI |
-| `locate.missed-test` | Bỏ sót test liên quan |
-| `locate.missed-other` | Bỏ sót file khác |
-| `evidence.unread-claim` | Khẳng định về code chưa đọc |
-| `evidence.wrong-line` | Trích dẫn sai file hoặc dòng |
-| `clarify.should-have-asked` | Lẽ ra phải hỏi mà lại giả định |
-| `clarify.unnecessary-question` | Hỏi điều code đã trả lời được |
-| `clarify.missing-context` | Câu hỏi thiếu ngữ cảnh, người dùng phải hỏi lại |
-| `clarify.misread-answer` | Hiểu sai câu trả lời của người dùng |
-| `design.ignored-existing-pattern` | Đề xuất cách mới khi repo đã có pattern sẵn |
-| `design.missed-side-effect` | Không thấy ảnh hưởng tới chỗ dùng chung |
-| `design.other` | Lỗi thiết kế khác |
+| `locate.missed-caller` | Missed a caller of a function or component |
+| `locate.missed-config` | Missed config, env, feature flag |
+| `locate.missed-event-path` | Missed an indirect path: event, queue, job, webhook, DI |
+| `locate.missed-test` | Missed a related test |
+| `locate.missed-other` | Missed another file |
+| `locate.wrong-research-answer` | Recon answered a research question wrongly |
+| `locate.missing-research-question` | A research question that should have been asked at P0 |
+| `evidence.unread-claim` | Claim about code that was not read |
+| `evidence.wrong-line` | Citation with wrong file or line |
+| `clarify.should-have-asked` | Assumed when it should have asked |
+| `clarify.unnecessary-question` | Asked something the code already answered |
+| `clarify.missing-context` | Question lacked context; the user had to ask back |
+| `clarify.misread-answer` | Misunderstood the user's answer |
+| `clarify.misread-task` | The user had to correct "Cách hiểu task" |
+| `design.ignored-existing-pattern` | Proposed a new way when the repo already has a pattern |
+| `design.missed-side-effect` | Missed an impact on shared code |
+| `design.single-option` | Gave one direction when the task had genuinely different ones |
+| `design.other` | Other design error |
+| `plan.wrong-order` | Phase order was wrong and had to be swapped |
+| `plan.missing-step` | Missing step (migration, config, deploy) |
+| `plan.phase-too-big` | Phase did not fit one PR, or could not be deployed alone |
+| `plan.interface-mismatch` | Names or types between phases did not match |
+| `plan.missing-rollback` | Risky phase without a way back |
+| `plan.over-specified` | Wrote the code instead of a plan |
+| `plan.other` | Other planning error |
 
-Ghi ngay khi phát hiện, ở bất kỳ pha nào, không đợi tới retro.
+Log as soon as you notice, in any phase; do not wait for the retro.
