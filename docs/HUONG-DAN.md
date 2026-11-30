@@ -38,9 +38,17 @@ Bình thường bạn chỉ gọi **`/code-analyst`** và **`/code-planner`**. C
 ```bash
 git clone git@github-personal:peterpresentpham/my-agent.git ~/Documents/personal/my-agent
 cd ~/Documents/personal/my-agent
-scripts/install.sh --dry-run     # xem trước sẽ làm gì
-scripts/install.sh               # cài thật
+scripts/install.sh --help                  # xem các lệnh và tên hợp lệ
+scripts/install.sh --list                  # xem mục nào đã cài, cần gì
+scripts/install.sh --dry-run code-analyst  # xem trước
+scripts/install.sh code-analyst            # cài một agent
+scripts/install.sh                         # hoặc cài tất cả
 ```
+
+- Có thể ghi một hoặc nhiều tên skill, subagent. Script **tự cài kèm mọi thứ chúng cần**, theo khai báo trong `scripts/deps.txt`. Ví dụ `code-analyst` kéo theo 4 skill và 3 subagent, còn `code-planner` kéo theo cả `code-analyst`.
+- Tên trùng giữa skill và subagent (như `code-recon`) thì chọn cả hai. Muốn chọn một thì ghi `skills/code-recon` hoặc `agents/code-recon`; phần phụ thuộc vẫn được cài kèm.
+- Gõ sai tên thì script báo lỗi và không thay đổi gì.
+- Cài riêng không gỡ những thứ đã cài trước đó.
 
 Script **không copy** gì, chỉ tạo **symlink** (đường link trỏ về thư mục thật trong repo) trong thư mục config của Claude Code:
 
@@ -61,7 +69,7 @@ Hệ quả:
 Có nhiều bộ config (ví dụ một cho cá nhân, một cho công việc) và muốn dùng ở cả hai:
 
 ```bash
-CLAUDE_CONFIG_DIR=~/.claude scripts/install.sh
+CLAUDE_CONFIG_DIR=~/.claude scripts/install.sh code-analyst
 ```
 
 Xem session đang dùng config nào: trong Claude Code gõ `! echo $CLAUDE_CONFIG_DIR`.
@@ -70,17 +78,20 @@ Xem session đang dùng config nào: trong Claude Code gõ `! echo $CLAUDE_CONFI
 
 Mở một **session mới** (session cũ không tự nạp skill mới) ở một repo bất kỳ:
 
-- Gõ `/agents`: phải thấy `code-recon`, `question-reader`, `analysis-reviewer`, `plan-reviewer`.
-- Gõ `/`: phải thấy `code-analyst` và `code-planner`.
+- Gõ `/`: phải thấy `code-analyst` (và `code-planner` nếu đã cài).
+- Trong terminal, chạy `scripts/install.sh --list` (kèm cùng `CLAUDE_CONFIG_DIR` như lúc cài): các mục đã cài có dấu `[x]`.
 
 ### Gỡ cài đặt
 
 ```bash
 cd ~/Documents/personal/my-agent
-scripts/install.sh --uninstall
+scripts/install.sh --uninstall code-analyst  # gỡ một agent
+scripts/install.sh --uninstall               # gỡ tất cả
 ```
 
-Lệnh này chỉ xoá các symlink trỏ vào repo này. File trong repo, learning và kết quả phân tích ở các repo khác **không bị xoá**.
+Gỡ riêng một mục thì các phần nó cần cũng được gỡ, **trừ** những phần mà mục khác đang cài còn cần (script báo `KEEP`) và các agent chính (`@main` trong `scripts/deps.txt`). Ví dụ gỡ `code-planner` vẫn giữ `code-analyst`; muốn gỡ `code-analyst` khi đang có `code-planner` thì gỡ cả hai. Script không nhớ mục nào bạn từng cài riêng, nên một skill phụ cài riêng có thể bị gỡ theo. Nên chạy kèm `--dry-run` để xem trước.
+
+Lệnh gỡ chỉ xoá các symlink trỏ vào repo này. File trong repo, learning và kết quả phân tích ở các repo khác **không bị xoá**.
 
 Lưu ý: mở Claude Code *ngay trong thư mục `my-agent`* thì vẫn thấy các skill kể cả sau khi gỡ, vì Claude Code tự nạp thư mục `.claude/` của project đang mở.
 
@@ -126,16 +137,35 @@ File câu hỏi `03-questions.md` gồm:
 - **C. Nên tự tìm hiểu:** những điều *bạn* nên đọc hoặc hỏi người khác trước khi giao việc, thường là phần agent không thấy được (service khác, quy định nghiệp vụ).
 - **Bảng quét điểm mơ hồ:** 9 nhóm (phạm vi, luồng, dữ liệu, tương thích, nghiệp vụ, tích hợp ngoài, edge case, phi chức năng, thuật ngữ) và cách mỗi nhóm được xử lý.
 
-Trả lời ngắn là được:
+**Trả lời ngay trong file (nên dùng).** "Cách hiểu task" và mỗi câu A, B, C đều có ô riêng ngay bên dưới:
+
+```markdown
+**Trả lời:** B, nhưng chỉ áp cho đơn mới
+
+**Đã chốt:**
+```
+
+1. Viết sau **Trả lời:**. Ghi `ok` (theo đề xuất), chữ cái của lựa chọn, hoặc viết tự do; nhiều dòng cũng được. Không cần điền **Đã chốt:**.
+2. **Lưu file**, rồi nhắn "xong" hoặc chạy `/code-analyst continue <slug>`. Agent không tự biết khi file thay đổi.
+
+| Phần | Để trống nghĩa là |
+|---|---|
+| Nhóm A, gồm cả A0 | **Chưa trả lời**: agent nhắc lại và chờ |
+| Cách hiểu task, nhóm B | Đồng ý |
+| Nhóm C | Không có thông tin thêm |
+
+Agent không sửa hay xoá phần bạn viết. Trong lúc agent đang cập nhật file thì đừng sửa file, để tránh ghi đè lẫn nhau.
+
+**Hoặc trả lời trong chat.** Agent chép nguyên văn vào đúng ô:
 
 ```
-ok hết                      # nhận mọi đề xuất
+ok hết                      # nhận đề xuất ở các câu A còn trống, trừ A0
 A1 ok, A2: B
 A3: C, nhưng chỉ áp cho đơn mới
 B1 sai, mobile cũng phải làm
 ```
 
-Agent diễn đạt lại thành mục **"Đã chốt"**. Đọc lại mục này: nếu nó hiểu sai thì sửa ngay, trước khi nó thiết kế. Câu hỏi khó hiểu thì cứ hỏi lại ("X là gì?"): agent viết lại câu đó và ghi một learning để lần sau viết rõ hơn.
+Agent ghi cách hiểu của nó vào dòng **Đã chốt:** ngay dưới từng câu trả lời. Đọc lại các dòng này: nếu nó hiểu sai thì sửa ngay, trước khi nó thiết kế. Câu hỏi khó hiểu thì cứ hỏi lại ("X là gì?") trong chat hoặc ngay trong ô trả lời: agent viết lại câu đó, thêm dòng "Trả lời lại:" để bạn trả lời, và ghi một learning để lần sau viết rõ hơn.
 
 ### Kết quả nằm ở đâu
 
@@ -148,7 +178,7 @@ Trong **repo đang phân tích**, không phải trong `my-agent`:
 └── <slug>/                  # mỗi task một thư mục, ví dụ shop-123-coupon
     ├── 01-intake.md         # cách hiểu task, câu hỏi nghiên cứu, điểm neo
     ├── 02-evidence.md       # sổ bằng chứng: trả lời câu hỏi nghiên cứu, E1, E2… kèm file:dòng
-    ├── 03-questions.md      # cách hiểu task, câu hỏi, bảng quét, Đã chốt
+    ├── 03-questions.md      # cách hiểu task, câu hỏi kèm ô trả lời, bảng quét
     ├── 04-report.md         # thực trạng, các phương án, giải pháp, rủi ro, test
     └── 05-plan.md           # kế hoạch triển khai (nếu chạy code-planner)
 ```
@@ -260,7 +290,7 @@ Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thư�
 - Skill dặn agent **không chép code nguyên văn, secret hay tên hệ thống nội bộ của công ty** vào learning của `my-agent`. Script tự che các chuỗi trông giống token hay key, nhưng nên thỉnh thoảng xem lại `.learnings/` trước khi commit.
 - Code cụ thể của repo công ty chỉ nằm trong `.analysis/` của chính repo đó. Hãy gitignore nó.
 - `code-recon` chỉ được ghi file vào `.analysis/`. `analysis-reviewer` và `plan-reviewer` không được sửa file nào. `question-reader` không được giao repo.
-- Máy mới: clone `my-agent` và chạy `scripts/install.sh` là đủ. Thiếu `.learnings/` thì agent vẫn chạy bình thường; nó chỉ cần cho việc cải tiến.
+- Máy mới: clone `my-agent` rồi chạy `scripts/install.sh` (tất cả) hoặc `scripts/install.sh <tên>` (cài riêng) là đủ. Thiếu `.learnings/` thì agent vẫn chạy bình thường; nó chỉ cần cho việc cải tiến.
 
 ## 7. Xử lý sự cố
 
@@ -288,5 +318,7 @@ my-agent/
 │   │                         #        grounding-check, self-improvement
 │   └── agents/               # subagent: code-recon, question-reader, analysis-reviewer, plan-reviewer
 ├── .learnings/               # learning về cách làm của agent (tự tạo khi có learning đầu tiên)
-└── scripts/install.sh        # cài / gỡ
+└── scripts/
+    ├── install.sh            # cài / gỡ, tất cả hoặc từng mục
+    └── deps.txt              # mục nào cần mục nào
 ```

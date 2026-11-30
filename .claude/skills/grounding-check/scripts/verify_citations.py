@@ -170,11 +170,11 @@ def check(md_files, root, slack):
             stats["citations"] += 1
             content = load_file(root, c.path)
             if content is None:
-                add("FILE_NOT_FOUND", c, c.md_line, "không có file %s (tính từ root)" % c.path)
+                add("FILE_NOT_FOUND", c, c.md_line, "no such file: %s (relative to root)" % c.path)
                 continue
             if c.start < 1 or c.end < c.start or c.end > len(content):
                 add("LINE_OUT_OF_RANGE", c, c.md_line,
-                    "file có %d dòng" % len(content))
+                    "file has %d lines" % len(content))
 
         for c, body, md_line in snippets:
             content = load_file(root, c.path)
@@ -193,7 +193,7 @@ def check(md_files, root, slack):
                     missing.append(raw.strip())
             if missing:
                 add("SNIPPET_MISMATCH", c, md_line,
-                    "không thấy trong dòng %d-%d: %s" % (lo + 1, hi, " | ".join(missing[:3])))
+                    "not found in lines %d-%d: %s" % (lo + 1, hi, " | ".join(missing[:3])))
     return problems, stats
 
 
@@ -206,12 +206,12 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if not os.path.isdir(args.root):
-        print("root không tồn tại: %s" % args.root, file=sys.stderr)
+        print("root does not exist: %s" % args.root, file=sys.stderr)
         return 2
     md_files = [f for f in args.files if os.path.isfile(f)]
     for f in args.files:
         if not os.path.isfile(f):
-            print("bỏ qua (không có file): %s" % f, file=sys.stderr)
+            print("skipped (no such file): %s" % f, file=sys.stderr)
     if not md_files:
         return 2
 
@@ -224,7 +224,7 @@ def main(argv=None):
         for p in problems:
             print("%s:%d  %-18s %s  (%s)" % (p["md_file"], p["md_line"], p["kind"],
                                              p["citation"], p["detail"]))
-        print("%s: %d trích dẫn, %d trích đoạn, %d lỗi" % (
+        print("%s: %d citations, %d snippets, %d errors" % (
             "OK" if not problems else "FAIL",
             stats["citations"], stats["snippets"], len(problems)))
     return 1 if problems else 0

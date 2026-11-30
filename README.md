@@ -9,17 +9,24 @@ Full user guide (Vietnamese): [docs/HUONG-DAN.md](docs/HUONG-DAN.md).
 ```bash
 git clone git@github-personal:peterpresentpham/my-agent.git
 cd my-agent
-scripts/install.sh --dry-run   # preview
-scripts/install.sh             # install
+scripts/install.sh --help        # options, valid names
+scripts/install.sh --list        # what is installed
+scripts/install.sh code-analyst  # one agent + its deps
+scripts/install.sh               # everything
 ```
+
+Pass any skill or subagent names; what they need is installed too (see [scripts/deps.txt](scripts/deps.txt)). Add `--dry-run` to preview. If a skill and a subagent share a name, use `skills/<name>` or `agents/<name>` to pick one.
 
 The script only creates symlinks in `$CLAUDE_CONFIG_DIR` (default `~/.claude`), so edits in this repo reach every new session.
 
 Uninstall:
 
 ```bash
-scripts/install.sh --uninstall
+scripts/install.sh --uninstall code-analyst  # one
+scripts/install.sh --uninstall               # all
 ```
+
+Uninstalling one item also removes its dependencies, except main agents and anything other installed items still need.
 
 ## Agents
 

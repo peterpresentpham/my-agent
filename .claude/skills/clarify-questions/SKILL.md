@@ -72,7 +72,19 @@ A0 (the question about the reason) is the exception: it needs only context and a
 
 Send all of group A at once (do not ask one by one): the user works on several tasks in parallel and answers through the file or another conversation.
 
-Reply forms the user can use: "ok hết" (accept every recommendation), "A2: B", "A1 ok, A3: C", or free text.
+## Answer slots
+
+The user answers **inside the file, right below each question**. "Cách hiểu task" and every A, B and C item end with these two lines, each followed by a blank line and left empty when you send the questions. Never collect answers or decisions in a separate section at the end of the file.
+
+- `**Trả lời:**` belongs to the user. An answer is everything between `**Trả lời:**` and `**Đã chốt:**`, on the same line or over several lines.
+- `**Đã chốt:**` belongs to the agent: the answer rephrased as a concrete decision.
+
+How to read a slot:
+- **Group A:** "ok" accepts the recommendation; a letter picks that option; anything else is free text. **Empty means unanswered**, never accepted. A0 has no recommendation, so it always needs the user's own words.
+- **"Cách hiểu task" and group B:** empty means accepted.
+- **Group C:** optional. Use any information given there.
+
+The user may also answer in chat: "A2: B", "A1 ok, A3: C", free text, or "ok hết" (accept the recommendation for every A question that is still empty, except A0; it never replaces an answer already in the file).
 
 Template: `templates/03-questions.md` of skill `code-analyst`.
 
@@ -91,7 +103,10 @@ Before sending, give **only the full text of the questions** ("Cách hiểu task
 
 ## After the user answers
 
-- Rephrase each answer as a concrete decision, record it under "Đã chốt", and print it for the user to see. If the user corrects "Cách hiểu task", rewrite that section too; leave no contradicting old version.
-- If the user asks back ("X là gì?", "ý là sao?", "ở đâu?"), the question lacked context. Rewrite it and log learning `clarify.missing-context` with the original question and the missing context.
+- **Re-read the file first**: the user may have edited it. Change it only with small targeted edits; never regenerate the whole file once the questions have been sent.
+- **Never change or delete what the user wrote** after `**Trả lời:**`. If they answered in chat, copy their words verbatim into that slot when it is empty. If chat and file disagree, ask which one to use; then add the chosen answer below the old text, marked "Cập nhật:".
+- Rephrase each answer as a concrete decision after that item's `**Đã chốt:**`, and print all decisions for the user to check. For an empty B item write "dùng giả định này". Leave it blank for an empty C item. If an answer changes later, update its `**Đã chốt:**`.
+- If the user corrects "Cách hiểu task", rewrite the description above its slot (keep their answer); leave no contradicting old version.
+- If the user asks back ("X là gì?", "ý là sao?", "ở đâu?"), the question lacked context. Rewrite the question above the slot, keep what they wrote, add a line "Trả lời lại:" below it inside the slot, and leave `**Đã chốt:**` empty: the item stays unanswered until they write after "Trả lời lại:" (or answer in chat). Log learning `clarify.missing-context` with the original question and the missing context.
 - If you misread an answer and the user has to correct you: log learning `clarify.misread-answer`.
 - If the user corrects your understanding in "Cách hiểu task": log learning `clarify.misread-task`.

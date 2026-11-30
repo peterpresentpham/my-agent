@@ -32,7 +32,7 @@ Read `01-intake.md`, `03-questions.md`, `04-report.md`. Do not re-read all of `0
 
 Stop and tell the user to run `/code-analyst continue <slug>` if any of these is not met:
 - `04-report.md` has `status: reviewed`;
-- every group-A question in `03-questions.md` appears under "Đã chốt";
+- every group-A question in `03-questions.md` has a decision after its `**Đã chốt:**` that matches its `**Trả lời:**` (older files: a "## Đã chốt" section at the end);
 - `approach:` in the report's frontmatter is filled in.
 
 For `type: status` tasks, do not plan; say why.

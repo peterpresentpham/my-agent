@@ -60,7 +60,7 @@ Mọi output nằm trong repo đang phân tích, ở `.analysis/<slug>/`. Luồn
 |---|---|---|---|
 | **P0 Intake** | conversation chính | `01-intake.md` | Cách hiểu task, loại task, điểm mơ hồ (chưa hỏi), 3–8 câu hỏi nghiên cứu, điểm neo |
 | **P1 Recon** | subagent `code-recon` | `02-evidence.md` | Trả lời từng câu hỏi nghiên cứu bằng bằng chứng; 9 bước định vị; dừng khi đủ 3 điều kiện hoặc 5 lần đọc liền không có gì mới |
-| **P2 Clarify** | conversation chính + `question-reader` | `03-questions.md` | Cách hiểu task → quét 9 nhóm → lọc 2 điều kiện → nhóm A/B/C → reader test (tối đa 2 vòng) → **⏸ chờ người dùng** → ghi "Đã chốt" |
+| **P2 Clarify** | conversation chính + `question-reader` | `03-questions.md` | Cách hiểu task → quét 9 nhóm → lọc 2 điều kiện → nhóm A/B/C → reader test (tối đa 2 vòng) → **⏸ chờ người dùng** trả lời ngay dưới từng câu (hoặc trong chat) → ghi "Đã chốt" dưới từng câu |
 | **P3 Design** | conversation chính | `04-report.md` | Thực trạng dễ đọc, 2–3 phương án và đề xuất, giải pháp chi tiết theo file, rủi ro có grep, kế hoạch test, "Không làm" |
 | **P4a Verify** | script | — | `verify_citations.py` trên 02, 03, 04 |
 | **P4b Verify** | subagent `analysis-reviewer` | — | 9 điểm kiểm, `blocker` thì sửa (tối đa 2 vòng). Qua thì đặt `status: reviewed` |

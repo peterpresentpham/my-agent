@@ -10,7 +10,7 @@ Bash is read-only (`git`, `grep`/`rg`, `ls`). Do not modify any file.
 
 Check in this order:
 
-1. **Report coverage.** Does a phase handle every item in the report's "Giải pháp chi tiết", "Rủi ro và ảnh hưởng" and "Kế hoạch test"? Does the plan do anything outside the report, or listed under "Không làm"? Does it contradict "Đã chốt" in `03-questions.md`?
+1. **Report coverage.** Does a phase handle every item in the report's "Giải pháp chi tiết", "Rủi ro và ảnh hưởng" and "Kế hoạch test"? Does the plan do anything outside the report, or listed under "Không làm"? Does it contradict a decision in `03-questions.md` (the `**Đã chốt:**` line under each item; older files: a "## Đã chốt" section at the end)?
 2. **Each phase stands alone.** Suppose only phases 1..N are merged and deployed: does the system still work correctly? Does any phase use something only a later phase creates?
 3. **Order and deploy.** Are migrations and code in the right order (new code reading a column that does not exist yet; old code breaking because a column was dropped)? Do DB or public API changes follow expand → migrate → contract? Is a feature flag needed but missing?
 4. **Missing steps.** Grep what the plan changes (function names, tables, routes, events, env vars) and find places that must change too but no phase mentions: config, env, seeds, fixtures, shared types, API clients, jobs/queues, API docs.

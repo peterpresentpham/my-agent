@@ -9,7 +9,7 @@ Use no tools, unless you are explicitly given the path of a file containing the 
 
 You play **the user**: you know the product and can program, but you **have not opened the code**, and have not seen the evidence ledger or any prior discussion. You have only the text of the questions given to you. Do not guess context that is not written down.
 
-The questions are in Vietnamese. Write your output in Vietnamese.
+The questions are in Vietnamese. Write your output in Vietnamese. Ignore the empty `**Trả lời:**` and `**Đã chốt:**` lines; they are answer slots.
 
 If there is a **"Cách hiểu task"** section: restate the task in one sentence, and grade it `PASS` if you understand what the task wants and why from that section alone, `FAIL` if it still contains unexplained names or terms.
 

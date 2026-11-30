@@ -54,7 +54,7 @@ def store_dir(agent, scope, repo_root):
     if scope == "agent":
         return os.path.join(my_agent_root(), ".learnings", agent)
     if not repo_root:
-        sys.exit("scope=repo cần --repo-root")
+        sys.exit("scope=repo requires --repo-root")
     return os.path.join(os.path.abspath(repo_root), ".analysis", ".learnings", agent)
 
 
@@ -110,7 +110,7 @@ def iter_entries(base, include_archive=False):
 
 def cmd_add(a):
     if not KEY_RE.match(a.key):
-        sys.exit("Pattern-Key phải dạng vùng.triệu-chứng, ví dụ locate.missed-caller")
+        sys.exit("Pattern-Key must look like area.symptom, e.g. locate.missed-caller")
     base = store_dir(a.agent, a.scope, a.repo_root)
     os.makedirs(base, exist_ok=True)
     now = dt.datetime.now()
@@ -183,10 +183,10 @@ def cmd_stats(a):
         if m.get("severity") == "high":
             g["high"] += 1
     if not groups:
-        print("Không có learning đang chờ.")
+        print("No pending learnings.")
         return
-    print("%-34s %5s %7s %6s %6s %5s  %s" % ("pattern_key", "tổng", "%dngày" % a.days,
-                                               "task", "repo", "high", "đề cử"))
+    print("%-34s %5s %7s %6s %6s %5s  %s" % ("pattern_key", "total", "%dd" % a.days,
+                                               "task", "repo", "high", "promote"))
     for key, g in sorted(groups.items(), key=lambda kv: (-kv[1]["recent"], kv[0])):
         cand = (g["recent"] >= a.min_count and len(g["tasks"]) >= a.min_tasks) or g["high"] > 0
         print("%-34s %5d %7d %6d %6d %5d  %s" % (key, g["n"], g["recent"], len(g["tasks"]),
@@ -197,7 +197,7 @@ def find_entry(base, eid):
     for p, m, body in iter_entries(base, True):
         if m.get("id") == eid:
             return p, m, body
-    sys.exit("không tìm thấy learning id=%s trong %s" % (eid, base))
+    sys.exit("learning id=%s not found in %s" % (eid, base))
 
 
 def cmd_set_status(a):
@@ -210,7 +210,7 @@ def cmd_set_status(a):
         body = body.rstrip("\n") + "\n\n## Ghi chú (%s)\n%s\n" % (
             dt.date.today().isoformat(), clip(redact(a.note), MAX_TEXT))
     write_meta(p, m, body)
-    print("%s → %s" % (a.id, a.status))
+    print("%s -> %s" % (a.id, a.status))
 
 
 def cmd_archive(a):
@@ -223,7 +223,7 @@ def cmd_archive(a):
             os.makedirs(dest, exist_ok=True)
             shutil.move(p, os.path.join(dest, os.path.basename(p)))
             moved += 1
-    print("đã chuyển %d learning vào archive/" % moved)
+    print("moved %d learning(s) to archive/" % moved)
 
 
 def main(argv=None):
@@ -231,27 +231,27 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
-        p.add_argument("--agent", required=True, help="tên agent, ví dụ code-analyst")
+        p.add_argument("--agent", required=True, help="agent name, e.g. code-analyst")
         p.add_argument("--scope", choices=("agent", "repo"), default="agent")
-        p.add_argument("--repo-root", help="repo đang làm (bắt buộc khi scope=repo)")
+        p.add_argument("--repo-root", help="repo being worked on (required when scope=repo)")
 
     p = sub.add_parser("add")
     common(p)
-    p.add_argument("--key", required=True, help="Pattern-Key, ví dụ locate.missed-caller")
+    p.add_argument("--key", required=True, help="Pattern-Key, e.g. locate.missed-caller")
     p.add_argument("--type", choices=TYPES, default="miss")
     p.add_argument("--severity", choices=SEVERITIES, default="medium")
-    p.add_argument("--summary", required=True, help="một câu: điều gì đã sai / học được gì")
-    p.add_argument("--detail", help="bối cảnh: đang làm gì, sai thế nào, đúng ra phải thế nào")
-    p.add_argument("--evidence", action="append", help="bằng chứng ngắn (lặp lại được)")
-    p.add_argument("--suggestion", help="đề xuất sửa skill/checklist")
-    p.add_argument("--task", help="slug task, ví dụ shop-123-coupon")
+    p.add_argument("--summary", required=True, help="one sentence: what went wrong / what was learned")
+    p.add_argument("--detail", help="context: what was being done, what went wrong, what was expected")
+    p.add_argument("--evidence", action="append", help="short evidence (repeatable)")
+    p.add_argument("--suggestion", help="suggested skill/checklist change")
+    p.add_argument("--task", help="task slug, e.g. shop-123-coupon")
     p.set_defaults(fn=cmd_add)
 
     p = sub.add_parser("list")
     common(p)
     p.add_argument("--status", choices=STATUSES)
     p.add_argument("--key")
-    p.add_argument("--all", action="store_true", help="kể cả archive")
+    p.add_argument("--all", action="store_true", help="include archived learnings")
     p.set_defaults(fn=cmd_list)
 
     p = sub.add_parser("stats")
@@ -265,7 +265,7 @@ def main(argv=None):
     common(p)
     p.add_argument("id")
     p.add_argument("status", choices=STATUSES)
-    p.add_argument("--ref", help="ví dụ PR #12 hoặc commit")
+    p.add_argument("--ref", help="e.g. PR #12 or a commit")
     p.add_argument("--note")
     p.set_defaults(fn=cmd_set_status)
 

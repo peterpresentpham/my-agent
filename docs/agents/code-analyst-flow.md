@@ -103,9 +103,10 @@ sequenceDiagram
 
     rect rgb(255, 240, 200)
     Note over U,C: ⏸ DỪNG, chờ bạn trả lời
-    U->>C: ok hết
+    U->>F: viết vào ô Trả lời dưới từng câu
+    U->>C: xong (hoặc trả lời trong chat: ok hết)
     end
-    C->>F: "Đã chốt" trong 03-questions.md
+    C->>F: đọc lại 03-questions.md, ghi "Đã chốt" dưới từng câu
     C->>U: Đã chốt: A1 → …, A2 → … (để bạn kiểm hiểu đúng chưa)
 
     Note over C: P3 Design
@@ -159,7 +160,7 @@ flowchart TD
     P5 --> LEARN[("ghi learning<br/>+ đề xuất REPO_MAP")]
 ```
 
-Chỉ có **một điểm dừng chờ bạn**: sau P2, khi còn câu nhóm A chưa trả lời. Không có câu nhóm A nào thì agent vẫn in "Cách hiểu task" và nhóm B rồi chạy tiếp. Nói "ok hết" hoặc "cứ dùng mặc định" là nhận mọi đề xuất.
+Chỉ có **một điểm dừng chờ bạn**: sau P2, khi còn câu nhóm A chưa trả lời. Không có câu nhóm A nào thì agent vẫn in "Cách hiểu task" và nhóm B rồi chạy tiếp. Bạn trả lời ngay dưới từng câu trong file rồi nhắn "xong", hoặc trả lời trong chat. Câu A để trống là chưa trả lời. Nói "ok hết" hoặc "cứ dùng mặc định" là nhận đề xuất cho các câu A còn trống, trừ A0.
 
 Bảng chi tiết từng pha: [code-analyst.md, mục 4](code-analyst.md#4-các-pha).
 
@@ -192,7 +193,7 @@ flowchart LR
 flowchart LR
     T["Task của bạn"] --> I["01-intake.md<br/><i>cách hiểu, câu hỏi nghiên cứu</i>"]
     I --> E["02-evidence.md<br/><i>trả lời R#, E1, E2…</i>"]
-    E --> Q["03-questions.md<br/><i>câu hỏi + Đã chốt</i>"]
+    E --> Q["03-questions.md<br/><i>câu hỏi, Trả lời, Đã chốt</i>"]
     Q -->|"bạn trả lời"| Q
     E --> RP["04-report.md<br/><i>thực trạng, phương án, giải pháp</i>"]
     Q --> RP

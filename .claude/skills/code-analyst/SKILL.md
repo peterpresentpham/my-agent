@@ -20,7 +20,7 @@ Input: `$ARGUMENTS`
 
 ## Pick the mode
 
-- `continue <slug>`: read `.analysis/<slug>/`, find the unfinished phase (which files exist, whether `03-questions.md` has answers, whether the user wants a different approach), and resume from there.
+- `continue <slug>`: read `.analysis/<slug>/`, find the unfinished phase (which files exist, which `**Trả lời:**` slots in `03-questions.md` are filled and whether each matches its `**Đã chốt:**`, whether the user wants a different approach), and resume from there.
 - `retro <slug> [base..head]`: run **P5 Retro** (end of this file).
 - Anything else: a new task, start at P0.
 
@@ -68,14 +68,14 @@ No group-A question at all (including A0)? Still print "Cách hiểu task" and g
 
 Before sending questions to the user: run the **reader test** with the `question-reader` subagent. Give it only the full text of the questions (including "Cách hiểu task"), never the repo path or the evidence ledger. Rewrite every question graded `FAIL` per its feedback; retest at most 2 rounds.
 
-Send the questions: print **the full text** of "Cách hiểu task" and group A into the conversation (do not just say "see the file"), summarize groups B and C, and give the full file path. Remind the user of the quick reply forms: "ok hết", "A2: B".
+Send the questions: print **the full text** of "Cách hiểu task" and group A into the conversation (do not just say "see the file"), summarize groups B and C, and give the full file path. Tell the user they can write after **Trả lời:** below each question, save, then reply "xong" (or run `/code-analyst continue <slug>`); you do not see file edits until then. Answering in chat also works: "ok hết", "A2: B".
 
-**⏸ Stop and wait for the user.** Do not proceed to P3 while any group-A question is unanswered, unless the user says to use the defaults ("cứ dùng mặc định", "ok hết").
+**⏸ Stop and wait for the user.** Do not proceed to P3 while any group-A question is unanswered, unless the user says to use the defaults ("cứ dùng mặc định", "ok hết"). An empty group-A slot is unanswered, even after "xong": list the missing questions and keep waiting. Defaults never cover A0; if it is still empty, ask for the reason.
 
 When the user answers:
-1. Rephrase each answer as a concrete decision, write it under "Đã chốt" in `03-questions.md`, and print it so the user can check it. If the user corrects your understanding of the task, rewrite "Cách hiểu task" (leave no contradicting old version) and log learning `clarify.misread-task`.
+1. Re-read `03-questions.md`, then follow "Answer slots" and "After the user answers" in skill `clarify-questions`: never alter the user's answers, write each decision after that item's `**Đã chốt:**`, and print all decisions so the user can check them. If the user corrects your understanding of the task, also log learning `clarify.misread-task`. Older files may have a "## Đã chốt" section at the end instead of slots; read and update it there.
 2. If an answer opens a code area not yet explored, go back to P1 and explore only the new part.
-3. If the user asks back ("X là gì?", "ý là sao?"), the question lacked context. Rewrite that question **and** log a `clarify.missing-context` learning (see Self-improvement).
+3. If the user asks back ("X là gì?", "ý là sao?"), the question lacked context. Rewrite that question as described in `clarify-questions`, **and** log a `clarify.missing-context` learning (see Self-improvement).
 
 ## P3 Design → `04-report.md`
 
@@ -98,7 +98,7 @@ For `status` tasks, write only the current state and "Điểm đáng lo"; skip t
 ```bash
 python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/02-evidence*.md .analysis/<slug>/03-questions.md .analysis/<slug>/04-report.md
 ```
-The `grounding-check` skill directory sits next to this skill's directory: `../grounding-check/`. On a non-zero exit code, fix each reported citation by reopening the real file to get the right lines, then rerun. Every fixed citation must be logged as learning `evidence.wrong-line` or `evidence.unread-claim`.
+The `grounding-check` skill directory sits next to this skill's directory: `../grounding-check/`. On a non-zero exit code, fix each reported citation (except inside a user's `**Trả lời:**`: never edit that, tell the user instead) by reopening the real file to get the right lines, then rerun. Every fixed citation must be logged as learning `evidence.wrong-line` or `evidence.unread-claim`.
 
 **P4b: independent reviewer.** Delegate to the `analysis-reviewer` subagent, giving the repo root path, `02-evidence*.md`, `04-report.md` and `03-questions.md`. On `blocker` findings, fix the report and review again, at most 2 rounds. Log a learning for every reviewer finding you agree with.
 

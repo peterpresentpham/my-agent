@@ -1,0 +1,13 @@
+# Direct dependencies, read by scripts/install.sh. Indirect ones are resolved automatically.
+# Format: <item>: <item> <item> ...   where item = skills/<name> or agents/<name>
+# Items without dependencies need no line. Update this when a skill or agent
+# starts (or stops) using another one.
+# "@main" lists agents the user calls directly. Uninstalling another item never
+# removes them (or what they need); they go only when named, or with a full uninstall.
+
+@main: skills/code-analyst skills/code-planner
+
+skills/code-analyst: skills/code-recon skills/clarify-questions skills/grounding-check skills/self-improvement agents/code-recon agents/question-reader agents/analysis-reviewer
+skills/code-planner: skills/code-analyst skills/grounding-check skills/self-improvement agents/plan-reviewer
+skills/clarify-questions: agents/question-reader
+agents/code-recon: skills/code-recon skills/grounding-check

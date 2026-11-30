@@ -15,7 +15,7 @@ Check in this order:
 3. **Missed shared code.** For every function, component, table or API the solution changes: grep its name yourself (imports, re-exports, dynamic string names, event names) and compare with the "Rủi ro và ảnh hưởng" section.
 4. **Existing patterns.** Does the repo already do something similar in a way the solution does not follow?
 5. **Assumptions that should have been questions.** Which assumption in the report or in group B would make the solution significantly wrong if false?
-6. **Contradictions with "Đã chốt"** in `03-questions.md`.
+6. **Contradictions with the decisions** in `03-questions.md`: the `**Đã chốt:**` line under each item (older files: a "## Đã chốt" section at the end). Also flag a `**Đã chốt:**` that misreads the `**Trả lời:**` above it.
 7. **Test plan.** Does it cover the riskiest part of the change?
 8. **Approaches.** Are the approaches genuinely different, or one direction written three times? Does the recommended one fit "Đã chốt" and the task size? Does the comparison table match the detailed solution (number of files, cited patterns)?
 9. **Readability of the current state.** Do section headings state conclusions (or are they topic labels)? Which sections lack the "Test hiện có" line? These are `minor`, unless the current state is wrong.

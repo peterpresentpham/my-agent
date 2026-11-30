@@ -1,7 +1,9 @@
 # Câu hỏi: <tên task>
 
 > Đọc file này không cần mở code. Mỗi câu có lý do, đề xuất, bối cảnh và lựa chọn.
-> Trả lời ngắn kiểu "ok hết", "A2: B", "A1 ok, A3: C", hoặc viết tự do.
+> **Cách trả lời:** viết ngay sau **Trả lời:** ở từng câu ("ok" = theo đề xuất, "B", hoặc viết tự do, nhiều dòng cũng được), lưu file, rồi nhắn "xong" hoặc chạy `/code-analyst continue <slug>`.
+> Nhóm A phải trả lời. "Cách hiểu task" và nhóm B: để trống là đồng ý. Nhóm C: không bắt buộc.
+> Cũng có thể trả lời trong chat ("ok hết", "A1 ok, A2: B"). Dòng **Đã chốt:** do agent điền.
 
 ## Cách hiểu task
 
@@ -11,11 +13,19 @@
 
 Sai chỗ nào thì sửa giúp.
 
+**Trả lời:**
+
+**Đã chốt:**
+
 ## A. Cần trả lời trước khi thiết kế
 
 ### A0. <câu hỏi mở về lý do, chỉ có khi người dùng chưa nói vì sao cần task này>?
 
 <1–2 câu bối cảnh lời thường, và vì sao lý do làm thay đổi thiết kế. Không đưa lựa chọn.>
+
+**Trả lời:**
+
+**Đã chốt:**
 
 ### A1. <câu hỏi hoàn chỉnh, một quyết định>?
 
@@ -37,13 +47,29 @@ Sai chỗ nào thì sửa giúp.
 
 **Vì sao không tự trả lời được:** <đã tìm gì, ở đâu; vì sao code/docs không quyết định được>
 
+**Trả lời:**
+
+**Đã chốt:**
+
 ## B. Giả định sẽ dùng, sai thì sửa
 
-- **B1. <giả định>.** <bối cảnh ngắn + căn cứ, kèm `file:dòng` nếu có>
+### B1. <giả định>
+
+<bối cảnh ngắn + căn cứ, kèm `file:dòng` nếu có>
+
+**Trả lời:**
+
+**Đã chốt:**
 
 ## C. Nên tự tìm hiểu trước khi giao việc
 
-- **C1. <chủ đề>.** <vì sao quan trọng, agent không thấy được gì, nên đọc gì hoặc hỏi ai>
+### C1. <chủ đề>
+
+<vì sao quan trọng, agent không thấy được gì, nên đọc gì hoặc hỏi ai>
+
+**Trả lời:**
+
+**Đã chốt:**
 
 ## Bảng quét điểm mơ hồ
 
@@ -58,8 +84,3 @@ Sai chỗ nào thì sửa giúp.
 | Edge case | | |
 | Phi chức năng | | |
 | Thuật ngữ | | |
-
-## Đã chốt
-
-<!-- agent điền sau khi người dùng trả lời: diễn đạt lại thành quyết định cụ thể -->
-- A1 → <quyết định cụ thể> (người dùng trả lời: "<nguyên văn>")
