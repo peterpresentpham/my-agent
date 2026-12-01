@@ -1,6 +1,6 @@
 # Hướng dẫn cài đặt và sử dụng my-agent
 
-> **Mục đích:** cài thế nào, gọi thế nào, kết quả nằm đâu, làm gì khi có trục trặc. · **Cập nhật:** 2026-11-28 · **Liên quan:** [thiết kế code-analyst](agents/code-analyst.md), [thiết kế code-planner](agents/code-planner.md), [luồng hoạt động](agents/code-analyst-flow.md)
+> **Mục đích:** cài thế nào, gọi thế nào, kết quả nằm đâu, làm gì khi có trục trặc. · **Cập nhật:** 2026-12-01 · **Liên quan:** [thiết kế code-analyst](agents/code-analyst.md), [thiết kế code-planner](agents/code-planner.md), [luồng hoạt động](agents/code-analyst-flow.md)
 
 ## 1. Repo này là gì
 
@@ -41,11 +41,11 @@ cd ~/Documents/personal/my-agent
 scripts/install.sh --help                  # xem các lệnh và tên hợp lệ
 scripts/install.sh --list                  # xem mục nào đã cài, cần gì
 scripts/install.sh --dry-run code-analyst  # xem trước
-scripts/install.sh code-analyst            # cài một agent
+scripts/install.sh code-analyst            # cài cả bộ, gồm code-planner
 scripts/install.sh                         # hoặc cài tất cả
 ```
 
-- Có thể ghi một hoặc nhiều tên skill, subagent. Script **tự cài kèm mọi thứ chúng cần**, theo khai báo trong `scripts/deps.txt`. Ví dụ `code-analyst` kéo theo 4 skill và 3 subagent, còn `code-planner` kéo theo cả `code-analyst`.
+- Có thể ghi một hoặc nhiều tên skill, subagent. Script **tự cài kèm mọi thứ chúng cần**, theo khai báo trong `scripts/deps.txt`. Ví dụ `code-analyst` kéo theo 5 skill (có `code-planner`) và 4 subagent. `code-analyst` và `code-planner` luôn được cài cùng nhau, ghi tên nào cũng được.
 - Tên trùng giữa skill và subagent (như `code-recon`) thì chọn cả hai. Muốn chọn một thì ghi `skills/code-recon` hoặc `agents/code-recon`; phần phụ thuộc vẫn được cài kèm.
 - Gõ sai tên thì script báo lỗi và không thay đổi gì.
 - Cài riêng không gỡ những thứ đã cài trước đó.
@@ -78,18 +78,18 @@ Xem session đang dùng config nào: trong Claude Code gõ `! echo $CLAUDE_CONFI
 
 Mở một **session mới** (session cũ không tự nạp skill mới) ở một repo bất kỳ:
 
-- Gõ `/`: phải thấy `code-analyst` (và `code-planner` nếu đã cài).
+- Gõ `/`: phải thấy `code-analyst` và `code-planner`.
 - Trong terminal, chạy `scripts/install.sh --list` (kèm cùng `CLAUDE_CONFIG_DIR` như lúc cài): các mục đã cài có dấu `[x]`.
 
 ### Gỡ cài đặt
 
 ```bash
 cd ~/Documents/personal/my-agent
-scripts/install.sh --uninstall code-analyst  # gỡ một agent
+scripts/install.sh --uninstall code-analyst  # gỡ cả bộ
 scripts/install.sh --uninstall               # gỡ tất cả
 ```
 
-Gỡ riêng một mục thì các phần nó cần cũng được gỡ, **trừ** những phần mà mục khác đang cài còn cần (script báo `KEEP`) và các agent chính (`@main` trong `scripts/deps.txt`). Ví dụ gỡ `code-planner` vẫn giữ `code-analyst`; muốn gỡ `code-analyst` khi đang có `code-planner` thì gỡ cả hai. Script không nhớ mục nào bạn từng cài riêng, nên một skill phụ cài riêng có thể bị gỡ theo. Nên chạy kèm `--dry-run` để xem trước.
+Gỡ riêng một mục thì các phần nó cần cũng được gỡ, **trừ** những phần mà mục khác đang cài còn cần (script báo `KEEP`) và các agent chính (`@main` trong `scripts/deps.txt`). Gỡ `code-analyst` sẽ gỡ luôn `code-planner`. Không gỡ riêng `code-planner` được: script báo `KEEP` vì `code-analyst` cần nó. Script không nhớ mục nào bạn từng cài riêng, nên một skill phụ cài riêng có thể bị gỡ theo. Nên chạy kèm `--dry-run` để xem trước.
 
 Lệnh gỡ chỉ xoá các symlink trỏ vào repo này. File trong repo, learning và kết quả phân tích ở các repo khác **không bị xoá**.
 
@@ -106,7 +106,9 @@ Lưu ý: mở Claude Code *ngay trong thư mục `my-agent`* thì vẫn thấy c
 ### Lệnh
 
 ```
-/code-analyst <mô tả task>              # task mới
+/code-analyst <mô tả task>              # task mới, phân tích đầy đủ
+/code-analyst lite <mô tả task>         # task mới, tiết kiệm token
+/code-analyst full <slug>               # nâng cấp bản lite thành đầy đủ
 /code-analyst continue <slug>           # làm tiếp task đang dở (kể cả ở conversation khác)
 /code-analyst retro <slug> [base..head] # sau khi task đã code xong, để agent tự học
 ```
@@ -126,6 +128,41 @@ Kết quả      tóm tắt trong conversation + đường dẫn tới báo cáo
 ```
 
 Task nhỏ đã rõ chỗ sửa (1–2 file) thì agent chạy **chế độ nhanh**: không dùng subagent recon, chỉ một phương án, nhưng vẫn bắt buộc có bằng chứng và vẫn kiểm trích dẫn.
+
+### Chế độ lite: tiết kiệm token
+
+Agent **hỏi bạn trước để biết cần đọc ở đâu, rồi chỉ đọc trong giới hạn**. Đổi lại, bạn phải trả lời nhiều hơn, và agent dễ bỏ sót hơn. Agent không tự chọn lite. Bạn gọi bằng `/code-analyst lite <task>`, hoặc nói "tiết kiệm token"; nói giữa chừng thì lite áp dụng cho các pha còn lại.
+
+| | Đầy đủ | Lite |
+|---|---|---|
+| Hỏi trước khi đọc code | Không | Tối đa 5 câu ngữ cảnh, ghi trong `01-intake.md`; bỏ qua nếu bạn đã cho đủ thông tin |
+| Recon | 9 bước, không giới hạn số file | Tối đa 8 file và khoảng 25 lần gọi tool; nếu dùng subagent thì chạy Sonnet. Được dò thêm 1 lần: tối đa 3 file, 8 lần gọi tool |
+| Câu hỏi nhóm A | Khoảng 5 câu | Tối đa 8 câu, có thể hỏi cả cách hệ thống đang chạy |
+| Kiểm câu hỏi (`question-reader`) | Có | Không |
+| Phương án | 2–3 | 1 |
+| Script kiểm trích dẫn, tìm chỗ dùng chung | Có | **Có** |
+| Reviewer độc lập | Có | Không; agent chỉ tự kiểm nhanh |
+| Trạng thái khi xong | `reviewed` | `checked` (chưa có reviewer), kèm mục **"Giới hạn của lần phân tích"** |
+
+Giới hạn số file và số lần gọi tool là **quy tắc trong hướng dẫn, không bị khoá bằng code**, nên agent có thể vượt một chút.
+
+**Nên dùng** khi bạn biết khá rõ code nằm ở đâu, và sai thì dễ sửa. **Không nên dùng** cho thanh toán, phân quyền, xoá hoặc migrate dữ liệu, API công khai, hay vùng code bạn không biết gì. Agent sẽ cảnh báo khi gặp các loại task rủi ro này, nhưng bạn là người quyết định.
+
+Để tiết kiệm nhất, hãy ghi sẵn lý do, vị trí code và phạm vi:
+
+```
+/code-analyst lite Thêm lọc theo kho ở màn đơn hàng.
+Lý do: nhân viên kho tìm đơn của kho mình.
+Code: src/orders/. Làm giống bộ lọc trạng thái.
+Không làm: báo cáo tồn kho.
+```
+
+Không biết câu nào thì trả lời "không biết". Thông tin bạn đưa chỉ là gợi ý chỗ cần đọc; agent phải mở code để xác nhận, hoặc ghi rõ là giả định.
+
+Có báo cáo lite rồi mà cần chắc hơn:
+- **Chỉ thêm reviewer:** nhắn "chạy reviewer cho báo cáo này". Nếu đạt thì báo cáo thành `reviewed`, nhưng phần chưa đọc vẫn có thể còn rủi ro.
+- **Nâng cấp thành đầy đủ:** `/code-analyst full <slug>`. Agent dùng lại bằng chứng và câu trả lời cũ, rồi đọc thêm phần còn thiếu. Nếu đã có `05-plan.md` thì phải lập lại kế hoạch.
+- **Lập kế hoạch luôn:** `code-planner` sẽ cho xem phần chưa kiểm tra và hỏi bạn trước.
 
 ### Trả lời câu hỏi
 
@@ -302,7 +339,7 @@ Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thư�
 | Agent đi thẳng tới giải pháp, không hỏi gì | Có thể nó coi task là rõ. Muốn chắc thì nói "dừng lại, hỏi tôi trước khi thiết kế"; nếu đúng là lẽ ra phải hỏi thì bảo nó ghi learning `clarify.should-have-asked`. |
 | Câu hỏi khó hiểu | Hỏi lại ngay. Agent viết lại câu đó và ghi learning `clarify.missing-context`. |
 | Báo cáo nói sai về code | Chỉ ra chỗ sai. Agent sửa và ghi learning `evidence.*`. Nếu chỗ sai có trích dẫn hợp lệ thì đó là lỗi suy luận mà reviewer lẽ ra phải bắt, nên báo luôn để ghi learning. |
-| `code-planner` từ chối lập kế hoạch | Báo cáo chưa `status: reviewed`, nhóm A chưa chốt, hoặc chưa chọn phương án. Chạy `/code-analyst continue <slug>`. |
+| `code-planner` từ chối lập kế hoạch | Báo cáo chưa `status: reviewed` (báo cáo lite `checked` thì cần bạn đồng ý trước), nhóm A chưa chốt, hoặc chưa chọn phương án. Chạy `/code-analyst continue <slug>`. |
 | Muốn kiểm trích dẫn bằng tay | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/*.md` |
 
 ## 8. Cấu trúc repo

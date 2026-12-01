@@ -7,6 +7,8 @@ description: Rules for writing clarifying questions to the user so that you ask 
 
 **Language:** questions are written in Vietnamese for the user; keep code identifiers and technical terms in English. Address the user as "bạn" and yourself as "tôi", or omit pronouns; never use "mày/tao".
 
+When called by `code-analyst` with `mode: lite`, the rules in its `lite.md` override this file where they differ (context questions first, rule 1, question limit, shorter scan table, no reader test).
+
 ## Step 0: restate the task
 
 Before any question, write the section **"Cách hiểu task"** (3–5 lines, plain words):

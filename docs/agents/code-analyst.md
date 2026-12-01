@@ -1,6 +1,6 @@
 # Thiết kế code-analyst
 
-> **Mục đích:** vì sao `code-analyst` được thiết kế như hiện tại: bài toán, lỗi cần chặn, các pha, self-improvement, eval, chi phí. Chi tiết hành vi nằm trong skill; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-28 · **Liên quan:** [luồng hoạt động](code-analyst-flow.md), [code-planner](code-planner.md), [so sánh với agent tương tự](code-analyst-comparison.md)
+> **Mục đích:** vì sao `code-analyst` được thiết kế như hiện tại: bài toán, lỗi cần chặn, các pha, self-improvement, eval, chi phí. Chi tiết hành vi nằm trong skill; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [luồng hoạt động](code-analyst-flow.md), [code-planner](code-planner.md), [so sánh với agent tương tự](code-analyst-comparison.md)
 
 ## 1. Bài toán
 
@@ -30,6 +30,7 @@
 ├── skills/
 │   ├── code-analyst/            # điều phối P0→P5, chạy trong conversation chính
 │   │   ├── SKILL.md
+│   │   ├── lite.md              # luật riêng của chế độ lite, chỉ nạp khi dùng
 │   │   └── templates/           # 01-intake, 03-questions, 04-report, REPO_MAP (tiếng Việt)
 │   ├── code-recon/              # chiến lược định vị + luật bằng chứng
 │   │   ├── SKILL.md
@@ -63,10 +64,17 @@ Mọi output nằm trong repo đang phân tích, ở `.analysis/<slug>/`. Luồn
 | **P2 Clarify** | conversation chính + `question-reader` | `03-questions.md` | Cách hiểu task → quét 9 nhóm → lọc 2 điều kiện → nhóm A/B/C → reader test (tối đa 2 vòng) → **⏸ chờ người dùng** trả lời ngay dưới từng câu (hoặc trong chat) → ghi "Đã chốt" dưới từng câu |
 | **P3 Design** | conversation chính | `04-report.md` | Thực trạng dễ đọc, 2–3 phương án và đề xuất, giải pháp chi tiết theo file, rủi ro có grep, kế hoạch test, "Không làm" |
 | **P4a Verify** | script | — | `verify_citations.py` trên 02, 03, 04 |
-| **P4b Verify** | subagent `analysis-reviewer` | — | 9 điểm kiểm, `blocker` thì sửa (tối đa 2 vòng). Qua thì đặt `status: reviewed` |
+| **P4b Verify** | subagent `analysis-reviewer` | — | 9 điểm kiểm (thêm 1 điểm về giới hạn nếu là báo cáo lite), `blocker` thì sửa (tối đa 2 vòng). Qua thì đặt `status: reviewed` |
 | **P5 Retro** | conversation chính | learning, đề xuất `REPO_MAP.md` | Người dùng gọi sau khi task đã code xong; so báo cáo và kế hoạch với diff thật |
 
 **Chế độ nhanh** (`mode: quick`): task nhỏ, đã rõ chỗ sửa, 1–2 file. Recon tự làm trong conversation chính, chỉ 1 phương án, nhưng vẫn bắt buộc có sổ bằng chứng và P4a.
+
+**Chế độ lite** (`mode: lite`): chỉ dùng khi người dùng yêu cầu. Luật riêng nằm ở `lite.md`, chỉ nạp khi cần để không làm tốn token của chế độ đầy đủ; giới hạn đọc nằm ở mục "Lite budget" của skill `code-recon`.
+- **Hỏi trước, đọc sau:** P0 hỏi tối đa 5 câu để thu hẹp chỗ cần đọc, vì recon tốn token nhất. Câu trả lời chỉ là gợi ý, không phải bằng chứng.
+- **Giới hạn recon:** tối đa 8 file, khoảng 25 lần gọi tool, thêm tối đa 1 lượt dò hẹp (3 file, 8 lần gọi). Subagent chạy Sonnet. Phần chưa đọc phải ghi vào "Chưa dò".
+- **Bỏ bớt:** `question-reader`, bảng so sánh phương án và P4b. **Vẫn giữ:** sổ bằng chứng, P4a, tìm chỗ dùng chung và bước chờ người dùng trả lời.
+- **Không che phần thiếu:** báo cáo có `status: checked` và mục "Giới hạn của lần phân tích". `code-planner` phải hỏi trước khi dùng báo cáo này. Retro không tính phần đã báo là chưa đọc thành lỗi của agent.
+- **Nâng cấp:** `/code-analyst full <slug>` dùng lại kết quả cũ và chỉ dò phần còn thiếu.
 
 **Repo map:** `.analysis/REPO_MAP.md` gồm module chính, entry point, luồng quan trọng, quy ước, "chỗ hay bị nhầm". Mỗi mục gắn commit hash; recon kiểm lại các mục thuộc file đã đổi (`git diff --stat <hash>..HEAD`). Retro đề xuất cập nhật, người dùng duyệt.
 
@@ -139,6 +147,8 @@ Cho một task khá lớn (recon đọc khoảng 25–40 file):
 - Mỗi lần gọi tool, model đọc lại toàn bộ context, nên tổng cộng dồn lớn hơn nhiều so với context lớn nhất. Khoảng 85–95% là cache read (giá khoảng 1/10), quy ra tương đương 0,6–1,2M token input giá thường, cộng output.
 - **Recon chiếm 50–60%.** Muốn giảm thì giảm ở đây: cho subagent recon chạy Sonnet, dùng `REPO_MAP.md`, giới hạn số file.
 - Chờ người dùng trả lời lâu hơn TTL của cache thì lượt sau phải đọc lại context với giá đầy đủ. Mở conversation mới và chạy `continue <slug>` sẽ rẻ hơn, vì trạng thái nằm hết trong file.
+- **Chế độ lite** ước lượng khoảng 1,2–1,6M input cộng dồn, **thấp hơn khoảng 55–80%** so với `code-analyst` đầy đủ (3,5–6M). Giả định: recon gọi tool khoảng 25 lần với context trung bình khoảng 35k, cộng khoảng 0,3–0,7M cho các pha khác; không tính lượt dò thêm, reviewer hay nâng cấp. Đây là số token, không phải mức giảm chi phí: chi phí còn tuỳ cache, giá model và output. Nếu phải nâng cấp sau đó, tổng token có thể cao hơn chạy đầy đủ ngay từ đầu.
+- **Số đo của `analysis-reviewer` (2026-12-01, 6 lần chạy thật, Opus 5.5, trước khi tối ưu):** mỗi lần 1,6–4,5M input cộng dồn và 27–53k output, trung bình 2 lần mỗi session. Dòng P4, các dòng tổng và mức giảm của lite ở trên **đang quá thấp hoặc chưa đáng tin**, cần đo lại. Ở 4 lần tốn nhất (3,4–4,5M), 39–47 lần gọi tool mất 37–45 lượt, gần như mỗi lượt gọi một lần. Hai lần còn lại gọi 31–40 lần trong 10–14 lượt, tốn 1,6–2,9M dù context lớn hơn. Vì vậy reviewer được dặn **gộp các lần gọi độc lập vào cùng một lượt và không đọc trùng**. Các mục kiểm, số vòng, model và số lần gọi tool không bị cắt giảm. Chưa đo lại sau khi sửa.
 - Lần chạy thật đầu tiên cần đo bằng `/usage` để thay các số ước lượng này.
 
 ## 8. Trạng thái và việc còn lại

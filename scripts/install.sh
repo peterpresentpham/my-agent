@@ -140,7 +140,7 @@ Names:
   Dependencies are always included. They are declared in
   scripts/deps.txt.
 
-Main agents (skills you call directly, e.g. /code-analyst):
+Main agents (install one to get its whole set):
 HELP
   describe $mains
   echo
@@ -157,7 +157,7 @@ Target directory:
 
 Examples:
   $0 code-analyst
-  $0 --dry-run code-planner
+  $0 --dry-run code-analyst
   $0 agents/question-reader grounding-check
   $0 --uninstall code-analyst
   CLAUDE_CONFIG_DIR="\$HOME/.claude" $0 code-analyst

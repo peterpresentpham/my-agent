@@ -50,10 +50,21 @@ Stop when **all three** hold: every research question is answered or has a state
 
 If the area is too large, prioritize the task's main flow and list unexplored side flows under "Chưa dò".
 
+## Lite budget (only when the prompt says `MODE: lite`)
+
+This overrides "Location strategy", "When to stop" and the rule that the strategy must be done in full. The evidence rules do **not** change.
+- **Limits:** at most **8 files** opened (code, tests, docs and config all count; `REPO_MAP.md` does not) and about **25 tool calls** in total, including writing and checking the ledger. If the prompt gives smaller limits (targeted pass), use those. Stop searching with about 5 calls left (2 in a targeted pass) so you can finish the ledger.
+- **Read ranges, not whole files:** search first, then read about 150 lines or fewer around the match. Limit search output: list file names first, then show matching lines only in relevant files.
+- **Order:** the user's pointers (unverified until opened) → step 2 → step 3, one hop up and one hop down on the main flow. Then one search each for indirect paths (4) and config (9), opening a result only if it is on the main flow.
+- **Skip** steps 1, 5, 6, 7 and 8 and `checklists.md`, unless a research question needs them. Use `REPO_MAP.md` if it was given.
+- **Stop** as soon as the research questions are answered or the limit is reached. Never exceed the limit to be thorough.
+- **Ledger:** at most 10 E# entries, quotes of at most 5 lines, and a one-line log per step. "Chưa dò" is **required**: list every skipped step, unopened match and unfollowed flow, and what each could affect. Never write that something does not exist unless you searched for it.
+- **Summary:** at most 20 lines, including files opened, tool calls used (approximate) and the most important unexplored areas.
+
 ## Output
 
 1. Write everything to the assigned output file (`.analysis/<slug>/02-evidence.md`) following `templates/02-evidence.md`. **Only write files inside `.analysis/`**; never touch any other file.
-2. Return a summary of **≤ 40 lines** to the caller:
+2. Return a summary of **≤ 40 lines** (≤ 20 in lite mode) to the caller:
    - map of relevant code (file → role);
    - a short answer to each research question (R#); for unanswered ones, say why;
    - the 5–10 most important findings (with E#);

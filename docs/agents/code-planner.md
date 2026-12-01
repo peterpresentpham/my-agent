@@ -1,6 +1,6 @@
 # Thiết kế code-planner
 
-> **Mục đích:** vì sao `code-planner` được thiết kế như hiện tại. Chi tiết hành vi nằm trong `.claude/skills/code-planner/SKILL.md`; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-28 · **Liên quan:** [code-analyst](code-analyst.md), [luồng hoạt động](code-analyst-flow.md#9-code-planner)
+> **Mục đích:** vì sao `code-planner` được thiết kế như hiện tại. Chi tiết hành vi nằm trong `.claude/skills/code-planner/SKILL.md`; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [code-analyst](code-analyst.md), [luồng hoạt động](code-analyst-flow.md#9-code-planner)
 
 ## 1. Bài toán
 
@@ -39,7 +39,7 @@
 
 | Pha | Việc | Output |
 |---|---|---|
-| **P0 Kiểm đầu vào** | Báo cáo `status: reviewed`, mỗi câu nhóm A có "Đã chốt" khớp với "Trả lời", `approach:` đã điền. Thiếu thì dừng, bảo chạy `/code-analyst continue`. Task `status` thì không lập kế hoạch. Code đã đổi thì chạy lại script kiểm và báo vùng lệch | — |
+| **P0 Kiểm đầu vào** | Báo cáo `status: reviewed` (báo cáo lite `checked` thì cho xem phần chưa kiểm tra và hỏi người dùng trước), mỗi câu nhóm A có "Đã chốt" khớp với "Trả lời", `approach:` đã điền. Thiếu thì dừng, bảo chạy `/code-analyst continue`. Task `status` thì không lập kế hoạch. Code đã đổi thì chạy lại script kiểm và báo vùng lệch | — |
 | **P1 Dàn ý** | Mục tiêu, trạng thái cuối, ràng buộc chung, thứ tự deploy, 3–7 pha (mỗi pha 2–3 dòng). **⏸ Dừng chờ duyệt** | đầu `05-plan.md`, `status: outline` |
 | **P2 Chi tiết** | Ràng buộc chung, điểm dễ vỡ, chi tiết từng pha | `05-plan.md`, `status: draft` |
 | **P3a** | `verify_citations.py` trên `05-plan*.md` | — |

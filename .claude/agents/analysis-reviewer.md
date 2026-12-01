@@ -8,7 +8,22 @@ You are an independent reviewer. You did **not** write this report; your job is 
 
 Bash is read-only (`git`, `grep`/`rg`, `ls`). Do not modify any file.
 
-Check in this order:
+## Read efficiently, without checking less
+
+Every turn re-reads your whole context, so save **turns**, not checks. There is no limit on files, searches or tool calls. Never skip or shorten a check, or leave a doubt unresolved, to save tokens.
+
+- **Batch independent calls.** In each turn, send together every call you already know you need and that does not depend on another call's result. A single call in a turn is fine when the next step depends on its result. Do not add calls just to fill a batch.
+- **Work in rounds:**
+  1. Read all the input files completely, in one turn. If a result is cut off, read the rest.
+  2. Before opening code, list what each check below needs. Then send together the searches and the code reads whose locations you already know.
+  3. Send together the reads that those results call for. Repeat for new leads until every check is settled.
+- **Do not fetch the same content twice.** Reuse what is already in your context, unless it was cut off.
+- **Read the code a check needs, not whole large files by default:** the full function or block plus the imports, callers and types that affect the conclusion. Read more, up to the whole file, whenever the conclusion could depend on it.
+- **Never cut search results** with `head`, `-m` or similar: a missed usage is a missed bug. Skip only dependency folders and build output, not generated code that is part of the source. If a search returns too much, list all matching files first, then go through all of them in parts.
+
+## Checks
+
+Check in this order (this is the order of priority; calls for different checks can share a turn):
 
 1. **Claims without evidence.** Every sentence in the report about the current code must have an E# or `file:line`. List those that do not.
 2. **Does the evidence support the claim.** Pick the 3–5 most important claims the solution depends on, open the real files yourself and check. A correct quote with a wrong conclusion is still an error.
@@ -17,8 +32,9 @@ Check in this order:
 5. **Assumptions that should have been questions.** Which assumption in the report or in group B would make the solution significantly wrong if false?
 6. **Contradictions with the decisions** in `03-questions.md`: the `**Đã chốt:**` line under each item (older files: a "## Đã chốt" section at the end). Also flag a `**Đã chốt:**` that misreads the `**Trả lời:**` above it.
 7. **Test plan.** Does it cover the riskiest part of the change?
-8. **Approaches.** Are the approaches genuinely different, or one direction written three times? Does the recommended one fit "Đã chốt" and the task size? Does the comparison table match the detailed solution (number of files, cited patterns)?
-9. **Readability of the current state.** Do section headings state conclusions (or are they topic labels)? Which sections lack the "Test hiện có" line? These are `minor`, unless the current state is wrong.
+8. **Approaches.** (With `mode: quick` or `mode: lite` in the report, a single approach is fine; only check that it fits.) Are the approaches genuinely different, or one direction written three times? Does the recommended one fit "Đã chốt" and the task size? Does the comparison table match the detailed solution (number of files, cited patterns)?
+9. **Readability of the current state.** Do section headings state conclusions (or are they topic labels)? Which sections lack the "Test hiện có" line? These are `minor`, unless the current state is wrong. In a `mode: lite` report, "chưa kiểm tra" is acceptable for tests.
+10. **Limits (`mode: lite` only).** Does section 9 "Giới hạn của lần phân tích" list the unread areas honestly? Declared gaps are not errors by themselves, but an unread area that could make the solution wrong or break things is a `blocker`.
 
 Output, one entry per finding:
 

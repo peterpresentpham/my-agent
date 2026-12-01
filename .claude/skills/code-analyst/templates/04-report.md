@@ -1,8 +1,9 @@
 ---
 slug: <slug>
 type: feature | bug | refactor | status
+mode: full | quick | lite
 repo_commit: <hash lúc viết báo cáo>
-status: draft | reviewed
+status: draft | checked | reviewed  # checked: đã kiểm trích dẫn, chưa có reviewer (mode lite)
 approach: <tên phương án đã chọn>
 ---
 
@@ -39,7 +40,7 @@ Cách viết:
 
 ## 2. Các phương án
 
-<Bỏ mục 2–6 nếu type = status. Task mode quick: chỉ 1 phương án, bỏ bảng.>
+<Bỏ mục 2–6 nếu type = status. Task mode quick hoặc lite: chỉ 1 phương án, bỏ bảng.>
 
 | | Sửa ít nhất | Sạch nhất | Cân bằng |
 |---|---|---|---|
@@ -79,3 +80,8 @@ Phần dưới viết chi tiết cho phương án đề xuất. Người dùng c
 
 ## 8. Giả định còn lại và câu hỏi mở
 - <giả định chưa được xác nhận>
+
+## 9. Giới hạn của lần phân tích
+<!-- Bắt buộc với mode lite, kể cả task status. Mode khác thì xoá mục này, trừ khi nâng cấp từ lite mà vẫn còn phần chưa kiểm tra. -->
+- **Đã đọc:** <file hoặc luồng>
+- **Chưa đọc:** <vùng, bước bị bỏ qua> → có thể bỏ sót <rủi ro gì>

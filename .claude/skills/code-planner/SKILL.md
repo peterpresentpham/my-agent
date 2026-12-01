@@ -31,11 +31,13 @@ All files live in `<repo root>/.analysis/<slug>/`. At the start of each phase, t
 Read `01-intake.md`, `03-questions.md`, `04-report.md`. Do not re-read all of `02-evidence*.md`; look up E# entries only when needed.
 
 Stop and tell the user to run `/code-analyst continue <slug>` if any of these is not met:
-- `04-report.md` has `status: reviewed`;
+- `04-report.md` has `status: reviewed`, or `status: checked` and the user accepts it (see below);
 - every group-A question in `03-questions.md` has a decision after its `**Đã chốt:**` that matches its `**Trả lời:**` (older files: a "## Đã chốt" section at the end);
 - `approach:` in the report's frontmatter is filled in.
 
 For `type: status` tasks, do not plan; say why.
+
+**`status: checked`** means a lite report with no independent review. Before planning, show the report's section 9 "Giới hạn của lần phân tích" and **⏸ ask the user to choose**: ask `code-analyst` to run the reviewer on it, upgrade with `/code-analyst full <slug>`, or plan anyway. Never choose for them. If they plan anyway, leave the report as `checked`. Put the unread areas and unconfirmed assumptions that affect the plan under "Điểm dễ vỡ", and add a step to check each one before the first phase step that depends on it. Section 9 being absent is an error: go back to `code-analyst`. For a `reviewed` report that still has section 9, carry its gaps into the plan the same way, without asking.
 
 **Did the code change since the report?** Take `repo_commit` from the report and run `git diff --stat <repo_commit>..HEAD -- <files the report mentions>`. If anything changed:
 1. run `verify_citations.py` on `04-report.md` (command in P3);

@@ -1,7 +1,7 @@
 ---
 name: code-analyst
-description: Analyze a codebase for a task or feature whose description may be vague. Read code with file:line evidence, ask the user self-contained clarifying questions, then write a report of the current state, 2–3 approaches and a solution grounded in the existing code. Use when the user wants to understand the current code, wants a direction for a task before coding, or says "phân tích", "review thực trạng", "đề xuất giải pháp", "analyze this codebase for task X". Also use for a retro after the task is done ("/code-analyst retro <slug>").
-argument-hint: "<task description> | continue <slug> | retro <slug> [base..head]"
+description: Analyze a codebase for a task or feature whose description may be vague. Read code with file:line evidence, ask the user self-contained clarifying questions, then write a report of the current state, 2–3 approaches and a solution grounded in the existing code. Use when the user wants to understand the current code, wants a direction for a task before coding, or says "phân tích", "review thực trạng", "đề xuất giải pháp", "analyze this codebase for task X". Has a token-saving mode that asks more and reads less ("/code-analyst lite <task>", "tiết kiệm token"). Also use for a retro after the task is done ("/code-analyst retro <slug>").
+argument-hint: "<task description> | lite <task description> | full <slug> | continue <slug> | retro <slug> [base..head]"
 ---
 
 # code-analyst
@@ -20,7 +20,9 @@ Input: `$ARGUMENTS`
 
 ## Pick the mode
 
-- `continue <slug>`: read `.analysis/<slug>/`, find the unfinished phase (which files exist, which `**Trả lời:**` slots in `03-questions.md` are filled and whether each matches its `**Đã chốt:**`, whether the user wants a different approach), and resume from there.
+- `continue <slug>`: read `.analysis/<slug>/`, find the unfinished phase (which files exist, which `**Trả lời:**` slots in `03-questions.md` are filled and whether each matches its `**Đã chốt:**`, whether the user wants a different approach), and resume from there. Keep the `mode` recorded in `01-intake.md`; if it is `lite`, read `lite.md` first.
+- `lite <task>`, or the user asks in any words to save tokens ("tiết kiệm token", "chạy lite"): a new task with `mode: lite`. **Read `lite.md` (next to this file) before doing anything**; it overrides the phases below. If the user asks for this in the middle of a task, set `mode: lite` in `01-intake.md` and apply it to the remaining phases, reusing what exists. Never pick lite yourself. If the task also fits quick mode, lite wins.
+- `full <slug>`, when `.analysis/<slug>/` exists: upgrade a lite analysis; follow "Upgrade" in `lite.md`. Otherwise treat the text after `full` as a new full-mode task.
 - `retro <slug> [base..head]`: run **P5 Retro** (end of this file).
 - Anything else: a new task, start at P0.
 
@@ -121,6 +123,7 @@ Purpose: compare what the agent said with what actually happened, to produce hig
 1. Read `.analysis/<slug>/` (especially `02-evidence*.md`, `03-questions.md`, `04-report.md`, and `05-plan*.md` if present).
 2. Get the real diff. Use `base..head` if given; otherwise ask the user (branch, PR or commit). `gh pr diff <number>` works if available.
 3. Compare and classify:
+   - first, for `mode: lite`: a miss already listed under "Chưa dò" or section 9 of the report is a known trade-off, not a mistake. Report it but do not log a learning;
    - file changed in the diff but **not** in the P1 map → `locate.missed-*` (caller / config / event-path / test / other);
    - a group-B assumption was wrong, or something should have been asked but wasn't → `clarify.should-have-asked`;
    - a group-A question the user found unnecessary → `clarify.unnecessary-question`;

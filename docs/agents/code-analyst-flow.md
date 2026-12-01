@@ -1,6 +1,6 @@
 # Luồng hoạt động của code-analyst và code-planner
 
-> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-11-28 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../HUONG-DAN.md)
+> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../HUONG-DAN.md)
 
 Sơ đồ viết bằng [Mermaid](https://github.com/mermaid-js/mermaid). GitHub và VS Code tự vẽ thành hình (VS Code cần extension xem trước Markdown có hỗ trợ Mermaid).
 
@@ -160,7 +160,24 @@ flowchart TD
     P5 --> LEARN[("ghi learning<br/>+ đề xuất REPO_MAP")]
 ```
 
-Chỉ có **một điểm dừng chờ bạn**: sau P2, khi còn câu nhóm A chưa trả lời. Không có câu nhóm A nào thì agent vẫn in "Cách hiểu task" và nhóm B rồi chạy tiếp. Bạn trả lời ngay dưới từng câu trong file rồi nhắn "xong", hoặc trả lời trong chat. Câu A để trống là chưa trả lời. Nói "ok hết" hoặc "cứ dùng mặc định" là nhận đề xuất cho các câu A còn trống, trừ A0.
+Sơ đồ trên là chế độ đầy đủ và chế độ nhanh. **Chế độ lite** đi theo luồng ngắn hơn:
+
+```mermaid
+flowchart TD
+    L0["P0: hỏi tối đa 5 câu ngữ cảnh"] --> LW[["⏸ Chờ bạn trả lời<br/>(bỏ qua nếu đã đủ thông tin)"]]
+    LW --> L1["P1: recon có giới hạn<br/>≤ 8 file, khoảng 25 lần gọi tool"]
+    L1 --> L2["P2: tối đa 8 câu nhóm A<br/>(không question-reader)"]
+    L2 --> LW2[["⏸ Chờ bạn trả lời<br/>(nếu có câu nhóm A)"]]
+    LW2 -. "thật cần: dò thêm tối đa 1 lượt" .-> L1B["≤ 3 file, 8 lần gọi tool"]
+    L1B -.-> L3
+    LW2 --> L3["P3: 1 phương án<br/>+ Giới hạn của lần phân tích"]
+    L3 --> L4["P4a: script + tự kiểm nhanh"]
+    L4 --> LD(["status: checked<br/>(chưa có reviewer)"])
+    LD -. "nhờ chạy reviewer, đạt" .-> LR(["status: reviewed"])
+    LD -. "/code-analyst full &lt;slug&gt;" .-> LF["Dò phần còn thiếu,<br/>rồi đi tiếp như chế độ đầy đủ"]
+```
+
+Ở chế độ đầy đủ và chế độ nhanh, chỉ có **một điểm dừng chờ bạn**: sau P2, khi còn câu nhóm A chưa trả lời. Không có câu nhóm A nào thì agent vẫn in "Cách hiểu task" và nhóm B rồi chạy tiếp. Bạn trả lời ngay dưới từng câu trong file rồi nhắn "xong", hoặc trả lời trong chat. Câu A để trống là chưa trả lời. Nói "ok hết" hoặc "cứ dùng mặc định" là nhận đề xuất cho các câu A còn trống, trừ A0.
 
 Bảng chi tiết từng pha: [code-analyst.md, mục 4](code-analyst.md#4-các-pha).
 
