@@ -2,7 +2,7 @@
 """Verify file:line citations and quoted snippets in Markdown analysis files.
 
 Usage:
-    verify_citations.py --root <repo root> [--slack N] [--json] FILE.md [FILE.md ...]
+    verify_citations.py --root <repo root> [--slack N] [--fix] [--json] FILE.md [FILE.md ...]
 
 Checks:
   * every `path:line` / `path:start-end` citation (outside code-block bodies)
@@ -12,6 +12,12 @@ Checks:
         (e.g. "// src/a.ts:10-14"), or
       - a fenced block / inline code after a "Trích:" (or "Quote:") line whose
         preceding line is "Nguồn:" (or "Source:") with a citation.
+
+With --fix, two mechanical errors are corrected in place, then everything is checked again:
+  * a quote found at exactly one other place in the file: the line numbers are rewritten;
+  * a bare or shortened path matching exactly one file in the repo: the full path is written.
+Every other error is left for a human or agent to fix. Do not use --fix on files whose
+text belongs to the user (answer slots).
 
 Exit codes: 0 = all good, 1 = problems found, 2 = usage error.
 Python 3.9+, standard library only.
@@ -165,17 +171,44 @@ def suggest_paths(root, rel, limit=3):
     return (narrowed or hits)[:limit]
 
 
+def locate_snippet(content, body, start, end, slack):
+    """Return "ok", ("moved", new_start, new_end) or "missing" for a quote in a file."""
+    wanted = [norm(x) for x in body if norm(x) and not ELLIPSIS_RE.match(norm(x))]
+    if not wanted:
+        return "ok"
+    normed = [norm(x) for x in content]
+    span = end - start
+
+    def matches_at(lo, hi):
+        window = [w for w in normed[max(0, lo):min(len(normed), hi)] if w]
+        return all(any(s in w for w in window) for s in wanted)
+
+    if end <= len(content) and matches_at(start - 1 - slack, end + slack):
+        return "ok"
+    candidates = [k + 1 for k, w in enumerate(normed)
+                  if w and wanted[0] in w and matches_at(k, k + span + 1 + slack)]
+    if len(candidates) == 1:
+        return ("moved", candidates[0], candidates[0] + span)
+    return "missing"
+
+
+def label_of(path, start, end):
+    return "%s:%d" % (path, start) if start == end else "%s:%d-%d" % (path, start, end)
+
+
 def check(md_files, root, slack):
     problems = []
     stats = {"citations": 0, "snippets": 0}
 
-    def add(kind, cite, md_line, detail):
+    def add(kind, cite, md_line, detail, fix=None):
         problems.append({
             "kind": kind,
             "citation": cite.label(),
             "md_file": cite.md_file,
             "md_line": md_line,
+            "cite_line": cite.md_line,
             "detail": detail,
+            "fix": fix,
         })
 
     seen = set()
@@ -191,9 +224,12 @@ def check(md_files, root, slack):
             if content is None:
                 hint = suggest_paths(root, c.path)
                 detail = "no such file: %s (relative to root)" % c.path
+                fix = None
                 if hint:
                     detail += "; use the full path from the repo root, e.g. %s" % ", ".join(hint)
-                add("FILE_NOT_FOUND", c, c.md_line, detail)
+                    if len(hint) == 1:
+                        fix = label_of(hint[0], c.start, c.end)
+                add("FILE_NOT_FOUND", c, c.md_line, detail, fix)
                 continue
             if c.start < 1 or c.end < c.start or c.end > len(content):
                 add("LINE_OUT_OF_RANGE", c, c.md_line,
@@ -201,23 +237,47 @@ def check(md_files, root, slack):
 
         for c, body, md_line in snippets:
             content = load_file(root, c.path)
-            if content is None or c.end > len(content):
+            if content is None:
                 continue  # already reported above
             stats["snippets"] += 1
+            r = locate_snippet(content, body, c.start, c.end, slack)
+            if r == "ok":
+                continue
             lo = max(0, c.start - 1 - slack)
             hi = min(len(content), c.end + slack)
-            window = [norm(x) for x in content[lo:hi]]
-            missing = []
-            for raw in body:
-                s = norm(raw)
-                if not s or ELLIPSIS_RE.match(s):
-                    continue
-                if not any(s in w for w in window if w):
-                    missing.append(raw.strip())
-            if missing:
+            where = ("lines %d-%d" % (lo + 1, hi)) if lo < hi else "the cited lines (beyond the file)"
+            shown = [x.strip() for x in body if norm(x) and not ELLIPSIS_RE.match(norm(x))][:3]
+            if isinstance(r, tuple):
+                new = label_of(c.path, r[1], r[2])
                 add("SNIPPET_MISMATCH", c, md_line,
-                    "not found in lines %d-%d: %s" % (lo + 1, hi, " | ".join(missing[:3])))
+                    "not in %s, but found at %s" % (where, new), new)
+            else:
+                add("SNIPPET_MISMATCH", c, md_line,
+                    "not found in %s: %s" % (where, " | ".join(shown)))
     return problems, stats
+
+
+def apply_fixes(problems):
+    """Rewrite citations with a known fix. Return the list of fixes applied."""
+    by_file = {}
+    for p in problems:
+        if p.get("fix"):
+            by_file.setdefault(p["md_file"], []).append(p)
+    done = []
+    for md, items in by_file.items():
+        with open(md, encoding="utf-8") as fh:
+            lines = fh.read().split("\n")
+        changed = False
+        for p in items:
+            i = p["cite_line"] - 1
+            if 0 <= i < len(lines) and p["citation"] in lines[i]:
+                lines[i] = lines[i].replace(p["citation"], p["fix"], 1)
+                done.append("%s:%d  %s -> %s" % (md, p["cite_line"], p["citation"], p["fix"]))
+                changed = True
+        if changed:
+            with open(md, "w", encoding="utf-8") as fh:
+                fh.write("\n".join(lines))
+    return done
 
 
 def main(argv=None):
@@ -225,6 +285,8 @@ def main(argv=None):
     ap.add_argument("--root", required=True, help="repo root that citation paths are relative to")
     ap.add_argument("--slack", type=int, default=3, help="allowed line drift for snippets (default 3)")
     ap.add_argument("--json", action="store_true", help="print JSON")
+    ap.add_argument("--fix", action="store_true",
+                    help="rewrite moved line numbers and unique full paths in place, then re-check")
     ap.add_argument("files", nargs="+")
     args = ap.parse_args(argv)
 
@@ -239,11 +301,22 @@ def main(argv=None):
         return 2
 
     problems, stats = check(md_files, args.root, args.slack)
+    fixed = []
+    if args.fix:
+        for _ in range(2):  # a path fix can reveal a moved snippet
+            done = apply_fixes(problems)
+            if not done:
+                break
+            fixed += done
+            _file_cache.clear()
+            problems, stats = check(md_files, args.root, args.slack)
 
     if args.json:
-        print(json.dumps({"ok": not problems, "stats": stats, "problems": problems},
-                         ensure_ascii=False, indent=2))
+        print(json.dumps({"ok": not problems, "stats": stats, "problems": problems,
+                          "fixed": fixed}, ensure_ascii=False, indent=2))
     else:
+        for f in fixed:
+            print("FIXED  %s" % f)
         for p in problems:
             print("%s:%d  %-18s %s  (%s)" % (p["md_file"], p["md_line"], p["kind"],
                                              p["citation"], p["detail"]))

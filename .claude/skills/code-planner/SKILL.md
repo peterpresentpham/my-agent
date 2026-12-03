@@ -105,9 +105,9 @@ Step detail level: enough for the implementer to write exactly one reasonable th
 
 **P3a: script.**
 ```bash
-python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/05-plan*.md
+python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> --fix .analysis/<slug>/05-plan*.md
 ```
-The `grounding-check` directory sits next to this skill's directory: `../grounding-check/`. Fix errors and rerun; log learning `evidence.wrong-line`.
+The `grounding-check` directory sits next to this skill's directory: `../grounding-check/`. `--fix` corrects moved line numbers and bare file names; fix the remaining errors and rerun. Log learning `evidence.wrong-line` only for errors `--fix` could not correct.
 
 **P3b: self-check** (you do it, no subagent); fix problems immediately:
 1. **Report coverage:** every item in the report's "Giải pháp chi tiết", "Kế hoạch test" and "Rủi ro và ảnh hưởng" maps to a phase. Add any that are missing.
@@ -144,17 +144,9 @@ If every phase is done, say so and remind the user to run `/code-analyst retro <
 
 ## Self-improvement
 
-Use skill `self-improvement` (script `../self-improvement/scripts/learnings.py`) with agent name **`code-analyst`** (the planner is the next phase of the same agent and shares its learnings). Keys:
+Use skill `self-improvement` (script `../self-improvement/scripts/learnings.py`) with agent name **`code-analyst`** (the planner is the next phase of the same agent and shares its learnings).
 
-| Key | When |
-|---|---|
-| `plan.wrong-order` | Phase order was wrong and had to be swapped |
-| `plan.missing-step` | Missing step (migration, config, deploy) |
-| `plan.phase-too-big` | Phase did not fit one PR, or could not be deployed alone |
-| `plan.interface-mismatch` | Names or types between phases did not match |
-| `plan.missing-rollback` | Risky phase without a way back |
-| `plan.over-specified` | Wrote the code instead of a plan |
-| `plan.other` | Other planning error |
+The keys are in `../code-analyst/pattern-keys.md` (the `plan.*` rows are the planner's); read it when you log a learning.
 
 If the user changes the outline at P1 (reorders, merges or splits phases), that is a learning too: log the matching key immediately.
 

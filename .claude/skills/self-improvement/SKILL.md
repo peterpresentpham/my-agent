@@ -61,7 +61,7 @@ Run in a session on the **my-agent repo**, periodically (e.g. weekly) or when th
 3. Propose the **smallest change** that addresses that cause: one checklist line, one rule, one bad/good example, or a tighter `description`. Mark added lines with their source `(learning: <id>)`.
 4. **Add an eval case** from that situation to `evals/<agent>/cases/`, if the directory exists.
 5. Run the eval on the old and new versions if an eval suite exists. If not, state "chưa kiểm bằng eval" in the PR.
-6. Create a branch, commit, then **show the diff to the user for approval**. Never merge on the user's behalf.
+6. Leave the changes **uncommitted** and **show the diff to the user for approval**. Never create branches, commit, merge or push unless the user asks for that action.
 7. After approval: `learnings.py set-status --agent <agent> <id> promoted --ref "<PR/commit>"` for each related learning. For rejected learnings, set `wont_fix` with a `--note` explaining why.
 8. `learnings.py archive --agent <agent>` to clean up handled learnings.
 

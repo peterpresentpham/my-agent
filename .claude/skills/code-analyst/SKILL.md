@@ -23,7 +23,7 @@ Input: `$ARGUMENTS`
 
 - `continue <slug>`: read `.analysis/<slug>/` and resume the unfinished phase: missing files, empty `**Trả lời:**` slots in `03-questions.md`, a `04-report.md` still `draft`, or flow cards not yet saved (the slug is missing from the cards' `tasks:`). Old analyses with `mode: lite` or `mode: quick` count as level `small`, `mode: full` as `large`.
 - `lớn <slug>` / `large <slug>` / `full <slug>`, when `.analysis/<slug>/` exists: **upgrade** it to `large` (see "Upgrade").
-- `retro <slug> [base..head]`: run **Retro** (end of this file).
+- `retro <slug> [base..head]`: read `retro.md` (next to this file) and follow it.
 - Anything else is a new task, starting at P0. A leading `nhỏ`/`small`/`lite`, `vừa`/`medium` or `lớn`/`large`/`full` sets the level; "tiết kiệm token" means `small`.
 
 ## Levels
@@ -54,7 +54,7 @@ Script paths: `<skills>` below is the directory that contains this skill's direc
 ## P1 Recon → `02-evidence.md`
 
 - **`small`:** follow skill `code-recon` yourself (read `<skills>/code-recon/SKILL.md` if it is not loaded), with its `small` budget, and write the ledger with template `<skills>/code-recon/templates/02-evidence.md`.
-- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards. When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing.
+- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards. When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
 
 You get a summary back. Do not re-read what recon read; open a file only to check a claim the solution depends on.
 
@@ -79,9 +79,10 @@ Use `templates/04-report.md`. Every claim about code cites an E# or `file:line`,
 
 **P4a: citation script (every level).**
 ```bash
-python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> .analysis/<slug>/02-evidence*.md .analysis/<slug>/04-report.md [.analysis/<slug>/03-questions.md]
+python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> --fix .analysis/<slug>/02-evidence*.md .analysis/<slug>/04-report.md
+python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> .analysis/<slug>/03-questions.md   # if it exists; never --fix, it holds the user's answers
 ```
-Fix each reported citation by reopening the real file (never edit a user's `**Trả lời:**`; tell the user instead), rerun, and log each fix as `evidence.wrong-line` or `evidence.unread-claim`.
+`--fix` corrects moved line numbers and bare file names on its own. Fix every remaining error by reopening the real file (never edit a user's `**Trả lời:**`; tell the user instead), and rerun. Log `evidence.wrong-line` or `evidence.unread-claim` only for errors `--fix` could not correct.
 
 **P4b, `small` / `medium`: self-check** without opening new files: every code claim has a source; the place to change and its neighbours are `đã đọc`, not `từ thẻ kb`; every user of the change area appears in the impact section or in "Giới hạn"; the solution matches every `**Đã chốt:**`; assumptions are listed. Set `status: checked`.
 
@@ -109,22 +110,9 @@ Print in the conversation (in Vietnamese), short:
 
 Reuse what exists. Set `level: large` in `01-intake.md` and `04-report.md`, and `status: draft`; if `05-plan*.md` exists, set it to `draft` and say it must be redone with `/code-planner <slug>`. Run `kb_check.py` and `verify_citations.py` on what exists. Send recon only for "Chưa dò", users marked "chưa đọc", items in "Giới hạn", stale steps and unconfirmed assumptions, writing `02-evidence-2.md` (E# continuing). Then P2–P5 at `large`: keep every user answer, add approaches only if genuinely different ones exist, run the reviewer, update the cards.
 
-## Retro (`retro <slug> [base..head]`)
+## Retro
 
-Purpose: compare what the agent said with what actually happened, to produce learnings and correct the kb.
-
-1. Read `.analysis/<slug>/` (especially `02-evidence*.md`, `03-questions.md`, `04-report.md`, `05-plan*.md` if present).
-2. Get the real diff: `base..head` if given; otherwise ask the user (branch, PR or commit). `gh pr diff <number>` works if available.
-3. Compare and classify. A miss already listed under "Chưa dò", "chưa đọc" or "Giới hạn" is a known trade-off: report it, but log no learning.
-   - file changed in the diff but absent from the ledger → `locate.missed-*` (caller / config / event-path / test / other);
-   - a kb card that was trusted and turned out wrong → `locate.stale-kb`;
-   - an assumption that was wrong, or something that should have been asked → `clarify.should-have-asked`;
-   - a question the user found unnecessary → `clarify.unnecessary-question`;
-   - a solution step dropped or done very differently → `design.*`; an unpredicted side effect → `design.missed-side-effect`;
-   - with `05-plan*.md`: plan vs diff and its "Thay đổi so với kế hoạch" section → `plan.*`.
-4. Log learnings (see Self-improvement): repo knowledge → scope `repo`; ways of working → scope `agent`.
-5. **Update the kb** from the real code after the change: fix wrong cards, add missed steps, side effects and readers, then run `kb_check.py --fix --touch` on them. Tell the user which cards changed.
-6. Report: what was right, what was wrong, which learnings were logged.
+For `retro <slug>`, read `retro.md` (next to this file) and follow it.
 
 ## Self-improvement
 
@@ -132,35 +120,6 @@ Use skill `self-improvement` to log learnings, through script `<skills>/self-imp
 
 **Never edit files in the skill or agent directories** (`SKILL.md`, checklists, `templates/`, `.claude/agents/*.md`) while working on a task in some repo. Only log learnings. Skill changes are done separately, in the `my-agent` repo. Writing to `.analysis/kb/` is part of the task, not a skill change.
 
-Pattern-Keys of this agent:
-
-| Key | When |
-|---|---|
-| `locate.missed-caller` | Missed a caller of a function or component |
-| `locate.missed-config` | Missed config, env, feature flag |
-| `locate.missed-event-path` | Missed an indirect path: event, queue, job, webhook, DI |
-| `locate.missed-test` | Missed a related test |
-| `locate.missed-other` | Missed another file |
-| `locate.stale-kb` | Trusted a kb card that was wrong or outdated |
-| `locate.overread` | Read far more than the task needed (slow, many tokens) |
-| `locate.wrong-research-answer` | Recon answered a research question wrongly |
-| `evidence.unread-claim` | Claim about code that was not read |
-| `evidence.wrong-line` | Citation with wrong file or line |
-| `clarify.should-have-asked` | Assumed when it should have asked |
-| `clarify.unnecessary-question` | Asked something the code already answered, or that did not change the solution |
-| `clarify.missing-context` | Question unclear; the user had to ask back |
-| `clarify.misread-answer` | Misunderstood the user's answer |
-| `clarify.misread-task` | The user had to correct the understanding of the task |
-| `design.ignored-existing-pattern` | Proposed a new way when the repo already has a pattern |
-| `design.missed-side-effect` | Missed an impact on shared code or a downstream step |
-| `design.single-option` | Gave one direction when the task had genuinely different ones |
-| `design.other` | Other design error |
-| `plan.wrong-order` | Phase order was wrong and had to be swapped |
-| `plan.missing-step` | Missing step (migration, config, deploy) |
-| `plan.phase-too-big` | Phase did not fit one PR, or could not be deployed alone |
-| `plan.interface-mismatch` | Names or types between phases did not match |
-| `plan.missing-rollback` | Risky phase without a way back |
-| `plan.over-specified` | Wrote the code instead of a plan |
-| `plan.other` | Other planning error |
+Pattern-Keys: see `pattern-keys.md` (next to this file); read it when you log a learning.
 
 Log as soon as you notice, in any phase; do not wait for the retro.
