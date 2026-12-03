@@ -146,6 +146,25 @@ def load_file(root, rel):
     return _file_cache[full]
 
 
+SKIP_DIRS = {".git", "node_modules", ".analysis", "dist", "build", ".next", "vendor", "__pycache__", ".venv", "venv"}
+_basename_index = {}
+
+
+def suggest_paths(root, rel, limit=3):
+    """Repo-relative paths whose file name equals the cited one (for bare or shortened paths)."""
+    if root not in _basename_index:
+        index = {}
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for f in filenames:
+                index.setdefault(f, []).append(os.path.relpath(os.path.join(dirpath, f), root))
+        _basename_index[root] = index
+    hits = sorted(_basename_index[root].get(os.path.basename(rel), []))
+    tail = rel.replace("\\", "/")
+    narrowed = [h for h in hits if h.endswith("/" + tail) or h == tail]
+    return (narrowed or hits)[:limit]
+
+
 def check(md_files, root, slack):
     problems = []
     stats = {"citations": 0, "snippets": 0}
@@ -170,7 +189,11 @@ def check(md_files, root, slack):
             stats["citations"] += 1
             content = load_file(root, c.path)
             if content is None:
-                add("FILE_NOT_FOUND", c, c.md_line, "no such file: %s (relative to root)" % c.path)
+                hint = suggest_paths(root, c.path)
+                detail = "no such file: %s (relative to root)" % c.path
+                if hint:
+                    detail += "; use the full path from the repo root, e.g. %s" % ", ".join(hint)
+                add("FILE_NOT_FOUND", c, c.md_line, detail)
                 continue
             if c.start < 1 or c.end < c.start or c.end > len(content):
                 add("LINE_OUT_OF_RANGE", c, c.md_line,

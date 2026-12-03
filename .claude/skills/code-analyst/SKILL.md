@@ -64,11 +64,13 @@ Apply skill `clarify-questions` to the candidates from recon and from the task. 
 
 ## P3 Design → `04-report.md`
 
-Use `templates/04-report.md`. Every claim about code cites an E# or `file:line`.
+Use `templates/04-report.md`. Every claim about code cites an E# or `file:line`, with the full path from the repo root every time (the citation script cannot resolve bare file names). General claims ("all X", "no Y", counts) need a grep or count shown in the report; every number states exactly what it measures; facts known only from chat are marked as such. (learning: 4822, 5617, 1bab, 6804, eade, 62f1)
 
 - **Section 1 "Luồng hiện tại"** comes first and is built from the ledger's "Luồng": a Mermaid flowchart or sequence diagram for the main flow plus the step table (where, data in → out, E#), then short sections whose headings state conclusions. Mark on the flow where the change will happen.
 - **Approaches:** follow the level table. Never invent an approach to reach a number. Write the chosen one into `approach:`.
-- **Detailed solution:** exact places to change (`file:line`), existing code to reuse, the repo pattern to follow (cite a similar place).
+- **Detailed solution:** exact places to change (`file:line`), existing code to reuse, the repo pattern to follow (cite a similar place). No "A or B" left open inside the recommended solution. (learning: dbae)
+  - Before proposing a new mechanism (table, signal, flag, helper, audit), grep for one that already solves the same problem, and check later migrations and contract checks that may have disabled or retired it. (learning: 16d7, a4f5, 3490, b314)
+  - A switch, kill-switch or rollback flag in the solution: state, per endpoint and side effect, what it stops and what it does not, and whether turning it off restores the old behaviour exactly. (learning: 5539, 76ae, 71be, 3a62)
 - **Impact** is derived from the flow: everything **downstream** of the change (later steps, side effects, readers) and every user found by recon, opened or marked "chưa đọc".
 - Also: test plan, "Không làm", "Giả định" (each with its grounds; the user may correct them), "Điểm đáng lo", and "Giới hạn của lần phân tích" (mandatory at `small` and `medium`).
 - `status` tasks: only sections 1, "Điểm đáng lo" and "Giới hạn" when relevant.

@@ -18,14 +18,14 @@ You receive: the task goal in one line, the task type, the **level** (`small` | 
 ## Evidence rules (no exceptions)
 
 1. **Never claim anything about a file you have not opened**, except through a kb card the script has confirmed (rule 3). A file or function name *suggesting* something is not evidence.
-2. Every E# entry has: the claim, the source `path:line` or `path:line-line` (relative to repo root), a quote **copied verbatim**, and a confidence.
+2. Every E# entry has: the claim, the source `path:line` or `path:line-line` (always the full path from the repo root, every time, never a bare file name; learning: 4822, 5617, 7153), a quote **copied verbatim**, and a confidence.
 3. Confidence has exactly 4 levels (write them literally):
    - `đã đọc`: seen directly in the quote, in this task;
    - `từ thẻ kb`: taken from a flow card whose status `kb_check.py` reported as `fresh` (or `changed` after you read the diff and it does not touch this step). Name the card;
    - `suy ra từ E#, E#`: a conclusion combining other entries; state which ones;
    - `giả định`: not verified; state why.
 4. Quotes are short (≤ 10 lines), just enough to show the claim. Never rewrite code in a quote; to skip lines, use a separate `...` line.
-5. Line numbers come from the Read tool output. Never estimate.
+5. Line numbers come from the Read tool or `grep -n` output. Never estimate, and never count lines by hand from `sed -n` or `cat` output (learning: 4d4d, cc9d, 3b4b).
 6. Record **"searched but not found"**, with the pattern used. Absence is information too.
 
 ## Step 0: reuse the kb first
@@ -53,7 +53,11 @@ The card's "Chỗ hay nhầm" and "Chưa dò" sections are leads: check them whe
 2. **Main flow.** From the anchor, trace in both directions until you reach the boundaries:
    `Kích hoạt` (screen, route/API, CLI, cron, consumer) → processing steps (validation, transformation, business rules) → `Lưu` (DB table and fields, cache, file, external API) → `Hiệu ứng phụ` (events, jobs, notifications, webhooks) → `Nơi đọc lại` (screens, APIs, reports that read the stored data).
    For each step, note the data in and out. Record branches (`if`, feature flag, env, role) that change the path.
-3. **Downstream of the change area (mandatory at every level).** For the functions, tables, fields and events the task will likely touch: grep every user (callers, imports, re-exports, string-based names, event names, subscribers, jobs, config keys). Open the ones on the flow; list the others as found-but-unread. This is where analyses most often miss side effects.
+3. **Downstream of the change area (mandatory at every level).** For the functions, tables, fields and events the task will likely touch: grep every user (callers, imports, re-exports, string-based names, event names, subscribers, jobs, config keys). Open the ones on the flow; list the others as found-but-unread. This is where analyses most often miss side effects. These boundary checks are cheap greps; do the ones that apply:
+   - **Switches:** for every env var, flag or setting that turns part of the flow off or redirects it, grep its readers across the whole repo, and list the paths it does **not** stop (other writers, workers, ops or staff-triggered jobs). Before stating that the repo has or lacks flags, grep the config loader and `process.env` (or equivalent). (learning: 3a62, 5539, 76ae, e851, 20fd, 39ef, 86ab)
+   - **Shared external resources:** when the flow writes to something other systems also touch (calendar, mailbox, queue, shared database), check sibling repos in the parent directory for the same resource IDs, env names or a branch with the same name, and record them. Check whether IDs of external resources are stored in the database and reused on update or delete. (learning: 55c4, e05c, de6f)
+   - **External calls:** what happens when the service is unconfigured, failing or slow: fallback, timeout, silent success. (learning: 4ae3)
+   - **Permissions and filters:** for a permission helper, list every branch and who can read what through each. For a filter on a column, check NULL values and every writer of that column. (learning: 1b5f, 0477, 8315, 12b3)
 4. **Tests.** Search for tests of the flow (one search is enough at `small`). Never write "no tests" without searching.
 5. **Only when needed:** an existing similar pattern (for `feature`, at `medium` and `large`), recent history (`git log --oneline -10 -- <file>`, for `bug`), data models and migrations (when the task changes data), and the items of `checklists.md` for the task type (at `large`; at `medium`, only items that apply).
 
