@@ -1,0 +1,16 @@
+# Vietnamese patterns that often signal translationese (văn dịch). Read by `tv.py check`.
+# Format: <Python regex><TAB><note shown to the translator>. Lines starting with # are ignored.
+# These are hints, not errors: each match must be judged in context. Add a pattern only
+# when it was wrong in a real translation (cite the learning id in a comment).
+\bmột cách\s+[^\s,.;:!?]+	"một cách + tính từ" thường dịch từ trạng từ -ly; thử bỏ "một cách" hoặc đổi cấu trúc
+\b(được|bị)\b[^.!?]{0,40}\bbởi\b	bị động kiểu "được/bị ... bởi" dịch từ "by"; thử đảo chủ ngữ làm chủ động
+\bcủa (anh|cô|ông|bà|chị|em) ấy\b	"của anh ấy/cô ấy" dịch từ his/her; thường bỏ được, hoặc dùng cách gọi của người kể trong sổ tay
+\bNó là\b	"Nó là" dịch từ "It is/It was"; thường bỏ chủ ngữ giả
+\bđiều đó có nghĩa là\b	cụm dịch từ "that means"; thử nói gọn hơn
+\bthực hiện\b	"thực hiện" là từ hành chính; trong văn kể thường thay bằng động từ cụ thể
+\bvới tư cách là\b	cụm dịch từ "as a"; thường viết gọn được
+\b(Ôi|Ồ),? Chúa ơi\b	"Oh my God" dịch sát; cân nhắc câu cảm thán hợp nhân vật và bối cảnh
+\bChết tiệt\b	câu chửi dịch rập khuôn từ "damn"; chọn theo giọng nhân vật và mức thô tục đã chốt
+\bmột trong những\b	"one of the" dịch sát; thường viết gọn được
+\bkhi mà\b	"khi mà" thường thừa chữ "mà"
+\bvà rồi\b	"and then" dịch sát; thường chỉ cần "rồi"

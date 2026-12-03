@@ -1,21 +1,44 @@
 ---
 slug: <slug>
+level: small | medium | large
 repo_commit: <git rev-parse --short HEAD>
 ---
 
 # Sổ bằng chứng: <tên task>
 
-## Bản đồ code liên quan
+## Thẻ kb đã dùng
 
-| File | Vai trò trong task |
-|---|---|
-| `<path>` | <vai trò> |
+| Thẻ | Trạng thái (kb_check) | Đã đọc lại |
+|---|---|---|
+| `flows/<thẻ>.md` | fresh / changed / stale / broken | <bước nào, hoặc "không"> |
+
+<Không có thẻ nào thì ghi "Chưa có thẻ cho luồng này".>
+
+## Luồng
+
+### <Tên luồng, ví dụ "Tạo đơn hàng">
+
+| # | Bước | Dữ liệu vào → ra | Bằng chứng |
+|---|---|---|---|
+| K | <kích hoạt: màn hình / API / cron / event> | | E1 |
+| 1 | <xử lý> | <vào> → <ra> | E2 |
+| L | <lưu: bảng, field> | | E3 |
+| H | <hiệu ứng phụ> | | E4 |
+| D | <nơi đọc lại> | | E5 |
+
+**Nhánh:** <flag / env / điều kiện làm luồng rẽ, kèm E#>
+
+## Nơi dùng vùng sẽ đổi
+
+| Hàm / bảng / event | Cách tìm | Nơi dùng | Đã mở |
+|---|---|---|---|
+| `<tên>` | `<pattern grep>` | `<path>:<dòng>`, ... | có (E#) / chưa đọc |
 
 ## Trả lời câu hỏi nghiên cứu
 
-| # | Câu hỏi (rút gọn) | Trả lời ngắn | Bằng chứng | Trạng thái |
-|---|---|---|---|---|
-| R1 | <câu hỏi> | <1–2 câu> | E1, E3 | đã trả lời / một phần / chưa |
+| # | Câu hỏi (rút gọn) | Trả lời ngắn | Bằng chứng |
+|---|---|---|---|
+| R1 | <câu hỏi> | <1–2 câu> | E1, E3 |
 
 ## Bằng chứng
 
@@ -30,19 +53,16 @@ repo_commit: <git rev-parse --short HEAD>
 ### E2: <khẳng định>
 - Nguồn: `<path>:<dòng>`
 - Trích: `<một dòng chép nguyên văn>`
-- Độ chắc: suy ra từ E1, E2: <cách ghép>
+- Độ chắc: từ thẻ kb `flows/<thẻ>.md`
 
 ## Đã tìm mà không thấy
-- <điều cần tìm>: `<lệnh/pattern>`, không có kết quả trong `<phạm vi>`
-
-## Mơ hồ code đã tự trả lời
-- <điểm mơ hồ trong intake> → <câu trả lời> (E#)
+- <điều cần tìm>: `<pattern>`, không có kết quả trong `<phạm vi>`
 
 ## Mơ hồ code không trả lời được
 - <điểm> (vì sao code không quyết định được)
 
 ## Chưa dò
-- <vùng hoặc luồng> (lý do)
+- <vùng hoặc luồng> → có thể ảnh hưởng <gì>
 
 ## Nhật ký dò
 1. <bước>: <đã làm gì> → <thấy gì>

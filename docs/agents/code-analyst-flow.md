@@ -1,15 +1,17 @@
 # Luồng hoạt động của code-analyst và code-planner
 
-> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../HUONG-DAN.md)
+> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-12-03 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../HUONG-DAN.md)
 
 Sơ đồ viết bằng [Mermaid](https://github.com/mermaid-js/mermaid). GitHub và VS Code tự vẽ thành hình (VS Code cần extension xem trước Markdown có hỗ trợ Mermaid).
 
 ## 1. Ý tưởng cốt lõi
 
 - `code-analyst` **không phải chương trình chạy riêng**. Nó là một **bản hướng dẫn** (`SKILL.md`) mà Claude trong conversation của bạn đọc rồi làm theo.
-- Việc nặng (đọc nhiều code, review) được giao cho **subagent** có context riêng, nên conversation của bạn không bị đầy.
+- Phân tích đi theo **luồng dữ liệu**: dữ liệu vào từ đâu, được xử lý thế nào, lưu ở đâu, kéo theo hiệu ứng phụ gì, ai đọc lại.
+- **Độ sâu theo kích thước task** (nhỏ / vừa / lớn): task nhỏ không gọi subagent, không có reviewer.
+- Mỗi task để lại **thẻ luồng** trong `.analysis/kb/`. Task sau dùng lại thẻ sau khi script xác nhận thẻ còn khớp code, nên càng về sau càng đọc ít.
 - Mọi kết quả được **ghi ra file** trong repo đang phân tích: dừng giữa chừng, làm tiếp ở conversation khác, hay giao cho người khác đều được.
-- Có **2 script Python** chạy chắc chắn, không phụ thuộc AI: một kiểm trích dẫn code có thật không, một ghi learning.
+- Có **3 script Python** chạy chắc chắn, không phụ thuộc AI: kiểm trích dẫn, kiểm độ mới của thẻ luồng, ghi learning.
 
 ## 2. Các thành phần
 
@@ -22,19 +24,20 @@ flowchart TB
     end
 
     subgraph SUB["Subagent: context riêng, chỉ nhận đúng phần được giao"]
-        R["code-recon<br/>dò code, ghi sổ bằng chứng"]
-        Q["question-reader<br/>đóng vai người chưa đọc code"]
-        V["analysis-reviewer<br/>soát báo cáo"]
+        R["code-recon<br/>dò luồng, ghi sổ bằng chứng<br/>(mức vừa, lớn)"]
+        V["analysis-reviewer<br/>soát báo cáo (mức lớn)"]
         PR["plan-reviewer<br/>soát kế hoạch"]
     end
 
     subgraph SC["Script Python: chạy chắc chắn"]
+        KC["kb_check.py<br/>thẻ luồng còn khớp code?"]
         VC["verify_citations.py<br/>kiểm file:dòng + trích đoạn"]
         LP["learnings.py<br/>ghi / thống kê learning"]
     end
 
     subgraph FT["Repo đang phân tích"]
         CODE[("Code")]
+        KB[(".analysis/kb/<br/>INDEX.md + flows/*.md")]
         AN[(".analysis/&lt;slug&gt;/<br/>01 → 05 .md")]
         RL[(".analysis/.learnings/")]
     end
@@ -46,11 +49,14 @@ flowchart TB
 
     U <-->|"giao task, trả lời, duyệt"| C
     SK -.->|"nạp hướng dẫn"| C
-    C -->|"giao việc"| R & Q & V & PR
+    C -->|"giao việc"| R & V & PR
+    R & C -->|"đọc"| KB
+    R & C -->|"chạy"| KC
+    KC -->|"so với"| CODE
     R -->|"đọc"| CODE
     R -->|"ghi"| AN
     V & PR -->|"đọc"| CODE & AN
-    C -->|"ghi"| AN
+    C -->|"ghi"| AN & KB
     C -->|"chạy"| VC
     VC -->|"so với"| CODE
     C -->|"chạy"| LP
@@ -59,127 +65,109 @@ flowchart TB
 
 | Thành phần | Là gì | Được làm gì |
 |---|---|---|
-| **Claude trong conversation** | Claude bạn đang chat cùng | Điều phối, hỏi bạn, viết câu hỏi, báo cáo, kế hoạch |
-| **code-recon** | Subagent, context trống, nạp skill `code-recon` | Đọc code; chỉ được ghi vào `.analysis/` |
-| **question-reader** | Subagent chạy Haiku, **không được giao repo** | Chỉ đọc câu hỏi, chấm PASS/FAIL |
+| **Claude trong conversation** | Claude bạn đang chat cùng | Điều phối, tự dò ở mức nhỏ, hỏi bạn, viết báo cáo, ghi thẻ luồng, viết kế hoạch |
+| **code-recon** | Subagent, context trống, nạp skill `code-recon` | Đọc code và thẻ; chỉ được ghi vào `.analysis/<slug>/` |
 | **analysis-reviewer**, **plan-reviewer** | Subagent, context trống | Đọc code, báo cáo, kế hoạch; không sửa gì |
+| **kb_check.py** | Script | Báo thẻ `fresh` / `changed` / `stale` / `broken`; tự dời số dòng; đánh dấu thẻ đã kiểm ở commit nào |
 | **verify_citations.py** | Script | Kiểm mọi `file:dòng` và đoạn code trích khớp file thật |
 | **learnings.py** | Script | Ghi learning thành file, thống kê theo loại lỗi |
 
-**Vì sao cần subagent?** Subagent bắt đầu với context trống, đọc 30 file nhưng chỉ trả về bản tóm tắt khoảng 40 dòng. Nếu Claude chính tự đọc, 30 file đó nằm luôn trong context, conversation nhanh đầy và chất lượng giảm. Ngoài ra, reviewer và question-reader *không biết* Claude chính đã nghĩ gì, nên đánh giá khách quan hơn.
+**Vì sao cần subagent ở mức vừa và lớn?** Subagent bắt đầu với context trống, đọc 15–30 file nhưng chỉ trả về bản tóm tắt khoảng 30 dòng, nên conversation chính không bị đầy. Ở mức nhỏ chỉ đọc vài file, khởi động subagent lại tốn hơn, nên Claude chính tự làm. Reviewer *không biết* Claude chính đã nghĩ gì, nên đánh giá khách quan hơn.
 
-## 3. Một lần chạy code-analyst
+## 3. Một lần chạy code-analyst (mức vừa)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as Bạn
     participant C as Claude (conversation)
+    participant KC as kb_check.py
     participant R as code-recon
-    participant Q as question-reader
     participant VC as verify_citations.py
-    participant V as analysis-reviewer
-    participant F as Thư mục .analysis/slug
+    participant F as .analysis/
 
     U->>C: /code-analyst thêm mã giảm giá vào giỏ hàng
     Note over C: P0 Intake
-    C->>F: 01-intake.md (cách hiểu task, câu hỏi nghiên cứu R1–R5, điểm neo)
+    C->>F: đọc kb/INDEX.md → có thẻ "tinh-tong-gio-hang"
+    C->>F: 01-intake.md (mức vừa, thẻ liên quan, điểm neo)
+    C->>U: "Mức vừa vì đụng 2 module. Hiểu là: …"
 
     Note over C,R: P1 Recon
-    C->>R: câu hỏi nghiên cứu + mục tiêu 1 dòng + loại task (không đưa hướng làm)
-    R->>R: grep, đọc file, đi theo luồng, luồng gián tiếp, test, git log
-    R->>F: 02-evidence.md (trả lời R1–R5, E1, E2… kèm file:dòng)
+    C->>R: mục tiêu 1 dòng + mức + thẻ liên quan (không đưa hướng làm)
+    R->>KC: kiểm thẻ
+    KC-->>R: changed: cart/total.ts đổi, đoạn trích còn (đã dời dòng)
+    R->>R: đọc git diff của cart/total.ts, đọc chỗ sẽ sửa,<br/>dò phần luồng chưa có thẻ (checkout), grep nơi dùng
+    R->>F: 02-evidence.md (Luồng, nơi dùng vùng sẽ đổi, E1, E2…)
     R->>VC: tự kiểm sổ bằng chứng
-    VC-->>R: OK / lỗi → sửa
-    R-->>C: tóm tắt ≤ 40 dòng
+    R-->>C: tóm tắt ≤ 30 dòng
 
-    Note over C,Q: P2 Clarify
-    C->>C: Cách hiểu task → quét 9 nhóm → lọc 2 điều kiện → nhóm A/B/C
-    C->>Q: CHỈ toàn văn câu hỏi
-    Q-->>C: A1 PASS, A2 FAIL "chưa giải thích applyRules"
-    C->>C: viết lại A2
-    C->>F: 03-questions.md
-    C->>U: Cách hiểu task + nhóm A đầy đủ + tóm tắt B, C
-
+    Note over C: P2 Clarify: chỉ khi cần
+    C->>U: 1. Giảm trước hay sau thuế? A/B, đề xuất A
     rect rgb(255, 240, 200)
     Note over U,C: ⏸ DỪNG, chờ bạn trả lời
-    U->>F: viết vào ô Trả lời dưới từng câu
-    U->>C: xong (hoặc trả lời trong chat: ok hết)
+    U->>C: ok
     end
-    C->>F: đọc lại 03-questions.md, ghi "Đã chốt" dưới từng câu
-    C->>U: Đã chốt: A1 → …, A2 → … (để bạn kiểm hiểu đúng chưa)
+    C->>F: 03-questions.md: Trả lời + Đã chốt
 
     Note over C: P3 Design
-    C->>F: 04-report.md (thực trạng, 2–3 phương án, giải pháp, rủi ro, test)
+    C->>F: 04-report.md (sơ đồ luồng, phương án, giải pháp, ảnh hưởng, giả định)
 
-    Note over C,V: P4 Verify
+    Note over C: P4 Verify
     C->>VC: kiểm 02, 03, 04
-    VC-->>C: 1 lỗi SNIPPET_MISMATCH
-    C->>C: mở lại file thật, sửa, ghi learning
-    C->>V: repo + 02, 03, 04
-    V-->>C: [major] bỏ sót chỗ gọi ở checkout · VERDICT: revise
-    C->>F: sửa 04-report.md, đặt status: reviewed
+    C->>C: tự soát → status: checked
 
-    C->>U: tóm tắt, các phương án, giải pháp, đường dẫn báo cáo, gợi ý /code-planner
+    Note over C: P5 Lưu kb
+    C->>F: cập nhật thẻ tinh-tong-gio-hang, tạo thẻ thanh-toan, sửa INDEX
+    C->>KC: --fix --touch → fresh
+
+    C->>U: luồng hiện tại, giải pháp, rủi ro, chưa kiểm gì, đường dẫn báo cáo
 ```
 
-Thời gian và chi phí chủ yếu nằm ở P1 (recon đọc code) và P4b (reviewer đọc lại).
+Mức nhỏ: bước 6–11 do Claude chính tự làm. Mức lớn: có thể nhiều `code-recon` song song, và sau P4a có `analysis-reviewer` (tối đa 2 vòng), xong thì `status: reviewed`.
 
 ## 4. Các pha và điểm dừng
 
 ```mermaid
 flowchart TD
-    START(["/code-analyst"]) --> MODE{"Chế độ?"}
+    START(["/code-analyst"]) --> MODE{"Lệnh?"}
     MODE -->|"task mới"| P0
     MODE -->|"continue &lt;slug&gt;"| RESUME["Đọc .analysis/&lt;slug&gt;/<br/>xác định pha đang dở"]
-    MODE -->|"retro &lt;slug&gt;"| P5
+    MODE -->|"lớn &lt;slug&gt;"| UP["Nâng lên mức lớn:<br/>dò phần chưa đọc, rồi P2→P5"]
+    MODE -->|"retro &lt;slug&gt;"| RETRO
 
-    RESUME --> P2 & P3
+    RESUME --> P2 & P3 & P5
 
-    P0["P0 Intake<br/>01-intake.md"] --> QUICK{"Task nhỏ,<br/>rõ chỗ sửa?"}
-    QUICK -->|"có: chế độ nhanh"| P1Q["Claude tự dò<br/>(không subagent)"]
-    QUICK -->|"không"| P1["P1 Recon (subagent)<br/>02-evidence.md"]
-    P1Q --> P2
-    P1 --> P2
+    P0["P0 Intake: đọc kb/INDEX.md,<br/>chọn mức, 01-intake.md"] --> ANCHOR{"Có thẻ<br/>hoặc điểm neo?"}
+    ANCHOR -->|"không"| ASKW[["⏸ Hỏi bạn code nằm ở đâu"]] --> P1
+    ANCHOR -->|"có"| P1["P1 Recon<br/>nhỏ: tự dò · vừa/lớn: subagent<br/>02-evidence.md"]
 
-    P2["P2 Clarify<br/>03-questions.md"] --> HASQ{"Có câu nhóm A<br/>(kể cả A0)?"}
-    HASQ -->|"không"| P3
-    HASQ -->|"có"| WAIT[["⏸ Chờ bạn trả lời"]]
+    P1 --> P2{"P2: có điều code không<br/>trả lời được mà đổi giải pháp?"}
+    P2 -->|"không"| P3
+    P2 -->|"có"| WAIT[["⏸ Hỏi trong chat, chờ bạn"]]
     WAIT --> NEWAREA{"Câu trả lời mở<br/>vùng code mới?"}
     NEWAREA -->|"có"| P1
     NEWAREA -->|"không"| P3
 
     P3["P3 Design<br/>04-report.md"] --> P4A["P4a verify_citations.py"]
     P4A -->|"lỗi"| FIX1["sửa trích dẫn<br/>+ ghi learning"] --> P4A
-    P4A -->|"OK"| P4B["P4b analysis-reviewer"]
+    P4A -->|"OK"| LV{"Mức?"}
+    LV -->|"nhỏ, vừa"| SELF["Tự soát<br/>status: checked"]
+    LV -->|"lớn"| P4B["analysis-reviewer"]
     P4B -->|"blocker (tối đa 2 vòng)"| P3
-    P4B -->|"pass"| DONE(["Kết quả cho bạn<br/>status: reviewed"])
+    P4B -->|"pass: status: reviewed"| P5
+    SELF --> P5["P5 Lưu kb<br/>thẻ luồng + INDEX + kb_check --touch"]
+    P5 --> DONE(["Kết quả cho bạn"])
 
     DONE -. "task lớn" .-> PLAN["/code-planner (mục 9)"]
-    DONE -. "sau khi task đã code xong" .-> P5["P5 Retro<br/>so báo cáo, kế hoạch với diff thật"]
-    P5 --> LEARN[("ghi learning<br/>+ đề xuất REPO_MAP")]
+    DONE -. "sau khi task đã code xong" .-> RETRO["Retro<br/>so báo cáo, kế hoạch với diff thật"]
+    RETRO --> LEARN[("ghi learning<br/>+ sửa thẻ luồng")]
 ```
 
-Sơ đồ trên là chế độ đầy đủ và chế độ nhanh. **Chế độ lite** đi theo luồng ngắn hơn:
+Có tối đa **hai điểm dừng chờ bạn**, và thường là không có điểm nào:
+- P0: không có thẻ và không tìm được chỗ bắt đầu, nên agent hỏi bạn code nằm ở đâu.
+- P2: có điều code không trả lời được mà làm đổi giải pháp, đổi một luồng đang chạy, đảo hành vi cố ý, đụng tiền/quyền/dữ liệu/API công khai, hoặc phạm vi chưa rõ.
 
-```mermaid
-flowchart TD
-    L0["P0: hỏi tối đa 5 câu ngữ cảnh"] --> LW[["⏸ Chờ bạn trả lời<br/>(bỏ qua nếu đã đủ thông tin)"]]
-    LW --> L1["P1: recon có giới hạn<br/>≤ 8 file, khoảng 25 lần gọi tool"]
-    L1 --> L2["P2: tối đa 8 câu nhóm A<br/>(không question-reader)"]
-    L2 --> LW2[["⏸ Chờ bạn trả lời<br/>(nếu có câu nhóm A)"]]
-    LW2 -. "thật cần: dò thêm tối đa 1 lượt" .-> L1B["≤ 3 file, 8 lần gọi tool"]
-    L1B -.-> L3
-    LW2 --> L3["P3: 1 phương án<br/>+ Giới hạn của lần phân tích"]
-    L3 --> L4["P4a: script + tự kiểm nhanh"]
-    L4 --> LD(["status: checked<br/>(chưa có reviewer)"])
-    LD -. "nhờ chạy reviewer, đạt" .-> LR(["status: reviewed"])
-    LD -. "/code-analyst full &lt;slug&gt;" .-> LF["Dò phần còn thiếu,<br/>rồi đi tiếp như chế độ đầy đủ"]
-```
-
-Ở chế độ đầy đủ và chế độ nhanh, chỉ có **một điểm dừng chờ bạn**: sau P2, khi còn câu nhóm A chưa trả lời. Không có câu nhóm A nào thì agent vẫn in "Cách hiểu task" và nhóm B rồi chạy tiếp. Bạn trả lời ngay dưới từng câu trong file rồi nhắn "xong", hoặc trả lời trong chat. Câu A để trống là chưa trả lời. Nói "ok hết" hoặc "cứ dùng mặc định" là nhận đề xuất cho các câu A còn trống, trừ A0.
-
-Bảng chi tiết từng pha: [code-analyst.md, mục 4](code-analyst.md#4-các-pha).
+Bảng chi tiết từng pha và từng mức: [code-analyst.md, mục 4](code-analyst.md#4-các-pha).
 
 ## 5. Phần nào chắc chắn, phần nào phụ thuộc AI
 
@@ -187,42 +175,43 @@ Bảng chi tiết từng pha: [code-analyst.md, mục 4](code-analyst.md#4-các-
 flowchart LR
     subgraph DET["✅ Chạy chắc chắn (code)"]
         D1["verify_citations.py:<br/>trích dẫn sai là bị bắt"]
-        D2["learnings.py:<br/>format, ID, che secret"]
-        D3["Giới hạn tool của subagent:<br/>reviewer không có quyền sửa file"]
-        D4["question-reader<br/>không được giao repo"]
+        D2["kb_check.py:<br/>thẻ lệch code là bị bắt"]
+        D3["learnings.py:<br/>format, ID, che secret"]
+        D4["Giới hạn tool của subagent:<br/>reviewer không có quyền sửa file"]
     end
     subgraph AI["⚠️ Phụ thuộc AI làm theo hướng dẫn"]
-        A1["Đọc đủ chỗ, đi đúng luồng"]
-        A2["Chọn đúng câu cần hỏi"]
-        A3["Nhớ dừng chờ bạn"]
-        A4["Nhớ gọi script kiểm"]
-        A5["Nhớ ghi learning"]
+        A1["Đi đủ luồng, tìm đủ nơi dùng"]
+        A2["Chọn đúng mức"]
+        A3["Chỉ hỏi đúng câu cần hỏi"]
+        A4["Đọc diff khi thẻ changed"]
+        A5["Nhớ gọi script, nhớ lưu kb"]
         A6["Phương án và giải pháp hợp lý"]
     end
 ```
 
-- Script **chỉ bắt được trích dẫn bịa hoặc sai dòng**. Nó không biết kết luận rút ra từ đoạn code đó có đúng không; việc đó là của reviewer, mà reviewer cũng là AI.
+- `verify_citations.py` **chỉ bắt được trích dẫn bịa hoặc sai dòng**. Nó không biết kết luận rút ra từ đoạn code đó có đúng không; ở mức lớn việc đó là của reviewer, mà reviewer cũng là AI.
+- `kb_check.py` biết đoạn trích trong thẻ còn trong code hay không, nhưng **không biết code mới chen vào giữa các bước** (ví dụ thêm một event). Vì vậy khi thẻ `changed`, agent phải đọc cả diff; và chỗ sẽ sửa luôn được đọc lại.
 - Các mục bên phải có thể bị bỏ qua, nhất là "nhớ ghi learning". Hook (chưa làm, xem [code-analyst.md, mục 8](code-analyst.md#8-trạng-thái-và-việc-còn-lại)) sẽ biến vài mục này thành chạy chắc chắn.
 
 ## 6. File được tạo ra
 
 ```mermaid
 flowchart LR
-    T["Task của bạn"] --> I["01-intake.md<br/><i>cách hiểu, câu hỏi nghiên cứu</i>"]
-    I --> E["02-evidence.md<br/><i>trả lời R#, E1, E2…</i>"]
-    E --> Q["03-questions.md<br/><i>câu hỏi, Trả lời, Đã chốt</i>"]
-    Q -->|"bạn trả lời"| Q
-    E --> RP["04-report.md<br/><i>thực trạng, phương án, giải pháp</i>"]
+    KB[("kb/INDEX.md<br/>kb/flows/*.md")] -. "đọc trước, kb_check" .-> I
+    T["Task của bạn"] --> I["01-intake.md<br/><i>cách hiểu, mức, thẻ liên quan</i>"]
+    I --> E["02-evidence.md<br/><i>Luồng, nơi dùng, E1, E2…</i>"]
+    E --> Q["03-questions.md<br/><i>chỉ khi cần hỏi</i>"]
+    E --> RP["04-report.md<br/><i>luồng hiện tại, phương án, giải pháp</i>"]
     Q --> RP
+    E -->|"P5"| KB
     RP --> PL["05-plan.md<br/><i>kế hoạch theo pha (task lớn)</i>"]
     RP --> IMPL["Bạn hoặc AI khác làm"]
     PL --> IMPL
     IMPL --> RETRO["retro: so với diff thật"]
-    RETRO --> MAP["REPO_MAP.md<br/><i>bộ nhớ dài hạn của repo</i>"]
-    MAP -. "lần phân tích sau đọc trước" .-> E
+    RETRO -->|"sửa thẻ"| KB
 ```
 
-Ví dụ một mục trong `02-evidence.md`:
+Ví dụ một mục trong `02-evidence.md` và trong thẻ luồng (cùng định dạng `Nguồn:` + `Trích:`):
 
 ````markdown
 ### E3: Tổng tiền giỏ hàng tính bằng tổng giá × số lượng, chưa có thuế
@@ -235,14 +224,14 @@ return { total }
 - Độ chắc: đã đọc
 ````
 
-Script P4a mở `src/cart/useCartTotal.ts`, xem dòng 38–45 (cho lệch 3 dòng), và kiểm từng dòng trích đoạn có mặt ở đó không.
+`verify_citations.py` mở `src/cart/useCartTotal.ts`, xem dòng 38–45 (cho lệch 3 dòng), và kiểm từng dòng trích đoạn có mặt ở đó không. `kb_check.py` làm thêm một việc: nếu đoạn trích không ở chỗ cũ, nó tìm trong cả file; thấy đúng một chỗ thì báo dời dòng (và sửa, với `--fix`), không thấy thì báo `stale`.
 
 ## 7. Self-improvement: learning đi đâu, khi nào agent thật sự thay đổi
 
 ```mermaid
 flowchart TD
     subgraph USE["Mỗi lần dùng (do skill dặn)"]
-        S1["Bạn sửa 'Cách hiểu task'<br/>hoặc hỏi lại 'X là gì?'"] --> W
+        S1["Bạn sửa cách hiểu task, một giả định,<br/>hoặc hỏi lại 'X là gì?'"] --> W
         S2["Script báo trích dẫn sai"] --> W
         S3["Reviewer bắt lỗi"] --> W
         S4["Retro: so với diff thật"] --> W
@@ -264,42 +253,35 @@ flowchart TD
     OK -->|"không"| WF["wont_fix"]
     MERGE -->|"symlink: mọi session mới dùng ngay"| NEXT(["Lần dùng sau tốt hơn"])
 
-    RL -->|"retro đề xuất, bạn duyệt"| MAP[("REPO_MAP.md")]
-    MAP --> NEXT
+    RL -->|"review đề xuất, bạn duyệt"| KB[("thẻ luồng, mục Chỗ hay nhầm")]
+    KB --> NEXT
 ```
 
 Ba điều cần nhớ:
-1. **Trong lúc làm task, agent chỉ ghi learning, không tự sửa mình.** Learning ghi vào không làm đổi hành vi ngay.
-2. **Agent chỉ thay đổi khi bạn chạy `review` và duyệt.**
+1. **Trong lúc làm task, agent chỉ ghi learning, không tự sửa skill.** Learning ghi vào không làm đổi hành vi ngay. Ghi thẻ luồng là một phần của task, không phải sửa skill.
+2. **Skill chỉ thay đổi khi bạn chạy `review` và duyệt.**
 3. Learning về **cách làm** luôn đổ về `my-agent`, dù đang làm ở repo nào. Script tự tìm đường qua symlink.
 
 ## 8. Ví dụ từ góc nhìn của bạn
 
 > **Bạn:** `/code-analyst thêm mã giảm giá vào giỏ hàng, ticket SHOP-123`
 >
-> **Claude:** P0: đã ghi `.analysis/shop-123-coupon/01-intake.md`. P1: đang giao code-recon dò code…
+> **Claude:** Mức vừa: đụng giỏ hàng và thanh toán. Hiểu là: thêm ô nhập mã ở trang giỏ hàng, giảm trên tổng tiền, cho khách mua lẻ. Có sẵn thẻ luồng "Tính tổng giỏ hàng"; đang giao code-recon dò phần còn thiếu…
 >
-> **Claude:** Recon xong: 9 file liên quan, 14 bằng chứng.
+> **Claude:** Recon xong: thẻ còn đúng (code chỉ dời dòng), đọc thêm 6 file ở luồng thanh toán. Cần hỏi một câu:
 >
-> **Cách hiểu task:** thêm ô nhập mã giảm giá ở trang giỏ hàng, giảm trên tổng tiền, cho khách mua lẻ. Code hiện chưa có khái niệm thuế, nhưng ticket nhắc VAT sắp có, nên thứ tự giảm giá và thuế cần chốt ngay. Sai chỗ nào thì sửa giúp.
+> **1. Mã giảm giá trừ vào giá trước thuế hay sau thuế?**
+> Giỏ hàng hiện chưa tính thuế, nhưng ticket nhắc VAT 10% sắp có; thứ tự này đổi số tiền khách trả.
+> - **A.** Trước thuế: đơn 100k, mã 10k, khách trả 99k
+> - **B.** Sau thuế: khách trả 100k
 >
-> **A1. Mã giảm giá trừ vào giá trước thuế hay sau thuế?**
-> *Vì sao quan trọng:* lệch 2k trên mỗi đơn 100k, sửa sau phải sửa cả dữ liệu đơn cũ.
-> *Đề xuất: A*, vì thuế thường tính trên giá đã giảm.
-> *Hiện trạng:* tổng tiền tính trong hook `useCartTotal` (hàm React tính tổng tiền ở trang giỏ hàng)…
+> Đề xuất: **A**, thuế tính trên giá sau giảm.
 >
-> | | Lựa chọn | Hệ quả |
-> |---|---|---|
-> | A | Trước thuế | khách trả 88k |
-> | B | Sau thuế | khách trả 90k |
+> **Bạn:** ok
 >
-> **A2.** …
+> **Claude:** Đã chốt: 1 → giảm trước thuế. Đang thiết kế…
 >
-> **Bạn:** ok hết
->
-> **Claude:** Đã chốt: A1 → giảm giá trừ trước thuế, áp ở `useCartTotal`. A2 → … Đang thiết kế…
->
-> **Claude:** Xong. Thực trạng: … Phương án: sửa ít nhất (2 file) / sạch nhất (tách `pricing` module, 6 file) / cân bằng (4 file), đề xuất cân bằng vì … Rủi ro: `useCartTotal` còn được dùng ở trang checkout … Báo cáo: `.analysis/shop-123-coupon/04-report.md`. Task này nhiều PR, nên chạy `/code-planner shop-123-coupon`.
+> **Claude:** Xong. Luồng hiện tại: nhập giỏ → `useCartTotal` tính tổng → checkout tính lại ở server → lưu `orders.total` → email xác nhận và báo cáo doanh thu đọc lại. Đề xuất sửa ở 4 file … Ảnh hưởng: báo cáo doanh thu đọc `orders.total`, phải thêm cột giảm giá … Giả định: G1 mã chỉ áp cho một đơn … Chưa kiểm: trang admin (chưa đọc). Báo cáo `checked`, chưa có reviewer: muốn chắc hơn thì `/code-analyst lớn shop-123-coupon`. Đã cập nhật 1 thẻ luồng, tạo 1 thẻ mới.
 
 ## 9. code-planner
 
@@ -307,8 +289,8 @@ Task khá lớn trở lên thì sau khi có báo cáo, chạy `/code-planner <sl
 
 ```mermaid
 flowchart TD
-    REP[("04-report.md<br/>status: reviewed")] --> C0
-    C0["P0 Kiểm đầu vào<br/>báo cáo đã review? nhóm A đã chốt?<br/>code có đổi từ repo_commit?"] -->|"thiếu"| BACK(["Bảo bạn chạy<br/>/code-analyst continue"])
+    REP[("04-report.md<br/>reviewed, hoặc checked + bạn đồng ý")] --> C0
+    C0["P0 Kiểm đầu vào<br/>báo cáo đã review? câu hỏi đã chốt?<br/>code có đổi từ repo_commit?"] -->|"thiếu"| BACK(["Bảo bạn chạy<br/>/code-analyst continue"])
     C0 -->|"đủ"| C1["P1 Dàn ý 3–7 pha<br/>mỗi pha ~1 PR, deploy riêng được"]
     C1 --> W[["⏸ Bạn duyệt dàn ý"]]
     W -->|"sửa"| C1

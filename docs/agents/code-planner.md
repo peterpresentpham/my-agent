@@ -4,7 +4,7 @@
 
 ## 1. Bài toán
 
-- **Input:** báo cáo của `code-analyst` (`.analysis/<slug>/04-report.md`) đã qua review, câu hỏi nhóm A đã chốt, đã chọn phương án.
+- **Input:** báo cáo của `code-analyst` (`.analysis/<slug>/04-report.md`) đã qua review (hoặc bản `checked` người dùng chấp nhận), câu hỏi (nếu có) đã chốt, đã chọn phương án.
 - **Output:** `.analysis/<slug>/05-plan.md`, kế hoạch triển khai theo pha.
 - **Phạm vi:** task khá lớn đến lớn; task rất lớn thì hiếm gặp. Task nhỏ không cần kế hoạch.
 - **Người đọc kế hoạch:** một kỹ sư (người hoặc AI, thường ở conversation khác) **chưa đọc báo cáo và chưa đọc code**. Kế hoạch đưa ra các quyết định họ không tự đưa ra được (file nào, tên và chữ ký gì, test nào chứng minh pha đã xong), phần còn lại để họ tự làm.
@@ -39,7 +39,7 @@
 
 | Pha | Việc | Output |
 |---|---|---|
-| **P0 Kiểm đầu vào** | Báo cáo `status: reviewed` (báo cáo lite `checked` thì cho xem phần chưa kiểm tra và hỏi người dùng trước), mỗi câu nhóm A có "Đã chốt" khớp với "Trả lời", `approach:` đã điền. Thiếu thì dừng, bảo chạy `/code-analyst continue`. Task `status` thì không lập kế hoạch. Code đã đổi thì chạy lại script kiểm và báo vùng lệch | — |
+| **P0 Kiểm đầu vào** | Báo cáo `status: reviewed` (báo cáo `checked` của mức nhỏ, vừa thì cho xem phần chưa kiểm tra và hỏi người dùng trước), mỗi câu trong `03-questions.md` (nếu có) có "Đã chốt" khớp với "Trả lời", `approach:` đã điền. Thiếu thì dừng, bảo chạy `/code-analyst continue`. Task `status` thì không lập kế hoạch. Code đã đổi thì chạy lại script kiểm và báo vùng lệch | — |
 | **P1 Dàn ý** | Mục tiêu, trạng thái cuối, ràng buộc chung, thứ tự deploy, 3–7 pha (mỗi pha 2–3 dòng). **⏸ Dừng chờ duyệt** | đầu `05-plan.md`, `status: outline` |
 | **P2 Chi tiết** | Ràng buộc chung, điểm dễ vỡ, chi tiết từng pha | `05-plan.md`, `status: draft` |
 | **P3a** | `verify_citations.py` trên `05-plan*.md` | — |

@@ -34,7 +34,7 @@ Each agent's Pattern-Key list lives in that agent's `SKILL.md`. If no key fits, 
 
 **Pick the scope:**
 - `--scope agent` (default): a mistake in *how you work* that will recur in other repos. Example: "không grep tên event nên sót listener".
-- `--scope repo --repo-root <repo>`: knowledge about *this repo*. Example: "quyền kiểm ở `src/middleware/authz.ts`". Candidate for `REPO_MAP.md`.
+- `--scope repo --repo-root <repo>`: knowledge about *this repo*. Example: "quyền kiểm ở `src/middleware/authz.ts`". Candidate for the flow cards in `<repo>/.analysis/kb/`.
 
 **Example:**
 ```bash
@@ -65,7 +65,7 @@ Run in a session on the **my-agent repo**, periodically (e.g. weekly) or when th
 7. After approval: `learnings.py set-status --agent <agent> <id> promoted --ref "<PR/commit>"` for each related learning. For rejected learnings, set `wont_fix` with a `--note` explaining why.
 8. `learnings.py archive --agent <agent>` to clean up handled learnings.
 
-`repo`-scope learnings are promoted more lightly: propose an addition to `<repo>/.analysis/REPO_MAP.md` (tagged with the commit hash); write it once the user approves; no eval needed.
+`repo`-scope learnings are promoted more lightly: propose an addition to the matching flow card in `<repo>/.analysis/kb/flows/` (usually its "Chỗ hay nhầm" section, with the learning id) or to the conventions in `kb/INDEX.md`; write it once the user approves, then run `kb_check.py --fix --touch` on the card; no eval needed.
 
 ## 3. Never
 

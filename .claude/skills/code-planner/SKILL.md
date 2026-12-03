@@ -28,16 +28,16 @@ All files live in `<repo root>/.analysis/<slug>/`. At the start of each phase, t
 
 ## P0 Check inputs
 
-Read `01-intake.md`, `03-questions.md`, `04-report.md`. Do not re-read all of `02-evidence*.md`; look up E# entries only when needed.
+Read `01-intake.md`, `04-report.md`, and `03-questions.md` if it exists. Do not re-read all of `02-evidence*.md`; look up E# entries only when needed.
 
 Stop and tell the user to run `/code-analyst continue <slug>` if any of these is not met:
 - `04-report.md` has `status: reviewed`, or `status: checked` and the user accepts it (see below);
-- every group-A question in `03-questions.md` has a decision after its `**Đã chốt:**` that matches its `**Trả lời:**` (older files: a "## Đã chốt" section at the end);
+- if `03-questions.md` exists, every question in it has a decision after its `**Đã chốt:**` that matches its `**Trả lời:**` (older files: only group-A questions count, or a "## Đã chốt" section at the end);
 - `approach:` in the report's frontmatter is filled in.
 
 For `type: status` tasks, do not plan; say why.
 
-**`status: checked`** means a lite report with no independent review. Before planning, show the report's section 9 "Giới hạn của lần phân tích" and **⏸ ask the user to choose**: ask `code-analyst` to run the reviewer on it, upgrade with `/code-analyst full <slug>`, or plan anyway. Never choose for them. If they plan anyway, leave the report as `checked`. Put the unread areas and unconfirmed assumptions that affect the plan under "Điểm dễ vỡ", and add a step to check each one before the first phase step that depends on it. Section 9 being absent is an error: go back to `code-analyst`. For a `reviewed` report that still has section 9, carry its gaps into the plan the same way, without asking.
+**`status: checked`** means a report with no independent review (level `small` or `medium`; older files: `mode: lite`). Before planning, show the report's section 9 "Giới hạn của lần phân tích" and **⏸ ask the user to choose**: ask `code-analyst` to run the reviewer on it, upgrade with `/code-analyst lớn <slug>`, or plan anyway. Never choose for them. If they plan anyway, leave the report as `checked`. Put the unread areas and unconfirmed assumptions that affect the plan under "Điểm dễ vỡ", and add a step to check each one before the first phase step that depends on it. Section 9 being absent is an error: go back to `code-analyst`. For a `reviewed` report that still has section 9, carry its gaps into the plan the same way, without asking.
 
 **Did the code change since the report?** Take `repo_commit` from the report and run `git diff --stat <repo_commit>..HEAD -- <files the report mentions>`. If anything changed:
 1. run `verify_citations.py` on `04-report.md` (command in P3);
@@ -113,7 +113,7 @@ The `grounding-check` directory sits next to this skill's directory: `../groundi
 5. **Rollback:** every phase that changes production data, schema, API or config has a rollback.
 6. **Proportion:** if code blocks are most of the plan, it is writing the code. Replace bodies with signatures, test names and assertions.
 
-**P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md`, `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with.
+**P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md` (if it exists), `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with.
 
 When done, set `status: reviewed` in the frontmatter of `05-plan.md`.
 

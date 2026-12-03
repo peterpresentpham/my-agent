@@ -1,27 +1,31 @@
 # Thiết kế code-analyst
 
-> **Mục đích:** vì sao `code-analyst` được thiết kế như hiện tại: bài toán, lỗi cần chặn, các pha, self-improvement, eval, chi phí. Chi tiết hành vi nằm trong skill; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [luồng hoạt động](code-analyst-flow.md), [code-planner](code-planner.md), [so sánh với agent tương tự](code-analyst-comparison.md)
+> **Mục đích:** vì sao `code-analyst` được thiết kế như hiện tại: bài toán, lỗi cần chặn, các pha, self-improvement, eval, chi phí. Chi tiết hành vi nằm trong skill; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-12-03 · **Liên quan:** [luồng hoạt động](code-analyst-flow.md), [code-planner](code-planner.md), [so sánh với agent tương tự](code-analyst-comparison.md)
 
 ## 1. Bài toán
 
 - **Input:** một codebase và mô tả task (có thể mơ hồ).
-- **Output trung gian:** câu hỏi cho người dùng. Chúng vừa giúp agent có đủ context, vừa cho người dùng biết cần tìm hiểu gì trước khi giao việc.
-- **Output cuối:** mô tả thực trạng phần code liên quan, các phương án, và giải pháp. Mọi khẳng định về code đều trỏ được về code thật.
+- **Output trung gian:** câu hỏi cho người dùng, **chỉ khi** code không trả lời được mà câu trả lời làm đổi giải pháp. Không cần thì không hỏi.
+- **Output cuối:** luồng dữ liệu hiện tại của phần code liên quan, phương án và giải pháp. Mọi khẳng định về code đều trỏ được về code thật.
+- **Output để dùng lại:** thẻ luồng trong `.analysis/kb/`, để task sau trong cùng repo đọc ít hơn.
+
+**Thay đổi 2026-12-03** (theo phản hồi sau khi dùng thật): phần câu hỏi dài và khó dùng (10 thành phần mỗi câu, quét 9 nhóm, A0, nhóm C, reader test); phân tích chạy lâu cả với task nhỏ vì phải làm đủ 9 bước định vị; và task sau không dùng lại được phân tích trước, vì `REPO_MAP.md` chỉ được ghi khi retro. Đã sửa: bỏ chế độ lite, thay bằng 3 mức theo kích thước task; phân tích theo luồng dữ liệu và dừng khi đủ; thêm thẻ luồng kèm script kiểm độ mới; câu hỏi chỉ hỏi khi bị chặn thật, ngắn, không giới hạn số câu.
 
 ## 2. Lỗi cần chặn và cơ chế chặn
 
 | Lỗi thường gặp | Căn cứ | Cơ chế |
 |---|---|---|
 | Suy diễn thay vì đọc | Khi file không có trong context, model không nói "không biết" mà đoán file đó *thường* trông thế nào | **Sổ bằng chứng:** mỗi khẳng định kèm `file:dòng` và trích đoạn chép nguyên văn, có mức độ chắc chắn. **Script** `verify_citations.py` kiểm trích dẫn có thật. Chưa đọc thì phải ghi là *giả định* |
-| Đọc sai chỗ hoặc đọc thiếu | Định vị code là bài toán riêng (LocAgent); agent hay đọc nhiều nhưng dùng ít, hoặc đúng file sai đoạn (ContextBench, VulContextBench) | **Chiến lược định vị 9 bước** và checklist theo loại task, bắt buộc dò luồng gián tiếp (event, queue, DI). Ghi cả "đã tìm mà không thấy" |
+| Đọc sai chỗ hoặc đọc thiếu | Định vị code là bài toán riêng (LocAgent); agent hay đọc nhiều nhưng dùng ít, hoặc đúng file sai đoạn (ContextBench, VulContextBench) **Dò theo luồng dữ liệu:** kích hoạt → xử lý → lưu → hiệu ứng phụ → nơi đọc lại. Bắt buộc tìm mọi nơi dùng vùng sẽ đổi (caller, event, job, config), kể cả ở mức nhỏ. Ghi cả "đã tìm mà không thấy" |
 | Chỉ tìm những gì ủng hộ hướng làm có sẵn | Agent nghiên cứu biết ticket muốn gì thì dễ thiên vị (HumanLayer RPI) | **Câu hỏi nghiên cứu:** recon chỉ nhận câu hỏi về hiện trạng và mục tiêu 1 dòng, không nhận hướng làm |
-| Hiểu sai mục tiêu task | Task mơ hồ; agent xây theo điều nó *tưởng* người dùng muốn (superpowers brainstorming) | Mục **"Cách hiểu task"** cho người dùng sửa; chưa biết vì sao cần task thì hỏi **A0** |
-| Không biết phải hỏi gì, hoặc hỏi tràn lan | Model khó phân biệt task rõ hay mơ hồ; hỏi đúng lúc thì hiệu quả hồi phục đáng kể (Ambig-SWE). Hỏi ít mà trúng tốt hơn (ClarEval). Chỉ nên hỏi câu làm đổi giải pháp (CONTRA) | **Danh mục quét** 9 nhóm mơ hồ, ưu tiên theo ảnh hưởng × độ không chắc. **Luật 2 điều kiện:** chỉ hỏi khi code không trả lời được *và* câu trả lời làm đổi giải pháp. Phần còn lại thành giả định (nhóm B) |
-| Câu hỏi thiếu ngữ cảnh | Agent ngầm coi người dùng đã đọc những gì nó đọc (quan sát thực tế) | **Luật tự đủ nghĩa** (10 điểm: câu hỏi hoàn chỉnh, vì sao quan trọng, đề xuất trước, trích code, giải thích thuật ngữ, lựa chọn kèm hệ quả…). **Reader test** bằng subagent không có context |
-| Giải pháp không khớp code, hoặc chỉ là ý đầu tiên | Kế hoạch sai sinh ra hàng chục dòng code sai (Research → Plan → Implement) | **Tách pha**, có người duyệt giữa các pha. **2–3 phương án** (sửa ít nhất / sạch nhất / cân bằng) có bảng so sánh. Giải pháp chỉ rõ `file:dòng`, pattern có sẵn, chỗ dùng chung bị ảnh hưởng. **Reviewer độc lập** |
-| Báo cáo khó đọc | Tài liệu dài khiến người dùng không nắm được hệ thống | Tiêu đề mục **nêu kết luận**; ưu tiên call-stack tree, cây file, bảng, Mermaid; mỗi mục có "Test hiện có" |
+| Hiểu sai mục tiêu task | Task mơ hồ; agent xây theo điều nó *tưởng* người dùng muốn (superpowers brainstorming) | Agent báo cách hiểu task trong một dòng ở P0, và ghi ở đầu báo cáo để người dùng sửa |
+| Không biết phải hỏi gì, hoặc hỏi tràn lan | Model khó phân biệt task rõ hay mơ hồ; hỏi đúng lúc thì hiệu quả hồi phục đáng kể (Ambig-SWE). Hỏi ít mà trúng tốt hơn (ClarEval). Chỉ nên hỏi câu làm đổi giải pháp (CONTRA) | Chỉ hỏi khi code không trả lời được **và** câu trả lời đổi giải pháp, đổi luồng đang chạy, đảo hành vi cố ý, đụng tiền/quyền/dữ liệu/API công khai, hoặc phạm vi chưa rõ. Không giới hạn số câu theo chiều nào; 0 câu là bình thường. Phần còn lại thành mục **"Giả định"** trong báo cáo |
+| Câu hỏi thiếu ngữ cảnh | Agent ngầm coi người dùng đã đọc những gì nó đọc (quan sát thực tế) | Câu hỏi **ngắn, bằng lời nghiệp vụ**: một câu hỏi, 1–2 câu bối cảnh, lựa chọn mỗi cái một dòng hệ quả, đề xuất. Không chép code, không tham chiếu E#. (Bản cũ có 10 thành phần và reader test, khiến câu hỏi dài và khó dùng) |
+| Giải pháp không khớp code, hoặc chỉ là ý đầu tiên | Kế hoạch sai sinh ra hàng chục dòng code sai (Research → Plan → Implement) | **Tách pha**, có người duyệt giữa các pha. **Phương án theo mức:** 1 khi chỉ có một hướng hợp lý, 2–3 kèm bảng khi thật sự có nhiều hướng. Giải pháp chỉ rõ `file:dòng`, pattern có sẵn, chỗ dùng chung bị ảnh hưởng. **Reviewer độc lập** ở mức lớn |
+| Báo cáo khó đọc | Tài liệu dài khiến người dùng không nắm được hệ thống | Báo cáo **mở đầu bằng sơ đồ luồng** và bảng các bước, đánh dấu chỗ sẽ sửa; tiêu đề mục **nêu kết luận**; ảnh hưởng suy từ các bước phía sau chỗ sửa |
 | Context đầy, chất lượng tụt | Nên giữ context dưới khoảng 50% | Mỗi pha ghi ra file; việc đọc nặng giao cho subagent, chỉ nhận về tóm tắt ≤ 40 dòng |
-| Mỗi lần học lại repo từ đầu | Bộ nhớ repo cải thiện định vị code (Repository Memory) | **`REPO_MAP.md`** theo từng repo, gắn commit hash, kiểm lại khi code đổi |
+| Mỗi lần học lại repo từ đầu | Bộ nhớ repo cải thiện định vị code (Repository Memory) | **Thẻ luồng** trong `.analysis/kb/`, ghi tự động sau mỗi task. Script `kb_check.py` dùng đoạn trích để biết thẻ còn đúng không (mục 4) |
+| Đọc quá nhiều, chạy lâu cả với task nhỏ | Quan sát khi dùng thật | **3 mức** nhỏ / vừa / lớn với ngân sách đọc; dừng khi đủ để chọn chỗ sửa và biết ảnh hưởng, không phải khi đã quét hết |
 
 ## 3. Kiến trúc
 
@@ -29,27 +33,26 @@
 .claude/
 ├── skills/
 │   ├── code-analyst/            # điều phối P0→P5, chạy trong conversation chính
-│   │   ├── SKILL.md
-│   │   ├── lite.md              # luật riêng của chế độ lite, chỉ nạp khi dùng
-│   │   └── templates/           # 01-intake, 03-questions, 04-report, REPO_MAP (tiếng Việt)
-│   ├── code-recon/              # chiến lược định vị + luật bằng chứng
+│   │   ├── SKILL.md             # 3 mức, các pha, lưu kb
+│   │   └── templates/           # 01-intake, 03-questions, 04-report, kb-flow, kb-INDEX (tiếng Việt)
+│   ├── code-recon/              # dò theo luồng + dùng lại thẻ + luật bằng chứng
 │   │   ├── SKILL.md
 │   │   ├── checklists.md        # theo loại task: feature / bug / refactor / status
+│   │   ├── scripts/kb_check.py  # thẻ luồng còn đúng không: fresh / changed / stale / broken
 │   │   └── templates/02-evidence.md
-│   ├── clarify-questions/       # cách hiểu task, danh mục quét, luật 2 điều kiện, luật tự đủ nghĩa
+│   ├── clarify-questions/       # khi nào hỏi, cách viết câu hỏi ngắn
 │   ├── grounding-check/         # + scripts/verify_citations.py
 │   ├── self-improvement/        # + scripts/learnings.py
 │   └── code-planner/            # pha sau: kế hoạch triển khai (xem code-planner.md)
 └── agents/
-    ├── code-recon.md            # P1: chỉ đọc, chỉ được ghi vào .analysis/
-    ├── question-reader.md       # P2: reader test, model Haiku, không được giao repo
-    ├── analysis-reviewer.md     # P4b: chỉ đọc
+    ├── code-recon.md            # P1 ở mức vừa và lớn: chỉ đọc, chỉ được ghi vào .analysis/<slug>/
+    ├── analysis-reviewer.md     # P4b ở mức lớn: chỉ đọc
     └── plan-reviewer.md         # dùng cho code-planner
 ```
 
 Vì sao chia như vậy:
 - **`code-analyst` chạy trong conversation chính** để điều phối và dừng hỏi người dùng được. Subagent không gọi được subagent khác và không dừng giữa chừng để hỏi.
-- **Recon và reviewer là subagent:** tách context để không làm đầy conversation chính. Reviewer đánh giá độc lập, không thiên vị giải pháp do chính nó viết.
+- **Recon (mức vừa, lớn) và reviewer là subagent:** tách context để không làm đầy conversation chính. Ở mức nhỏ, agent chính tự dò vì khởi động subagent tốn hơn việc đọc vài file. Reviewer đánh giá độc lập, không thiên vị giải pháp do chính nó viết.
 - **`clarify-questions` và `grounding-check` là skill riêng** để agent khác dùng lại.
 - **Hướng dẫn viết tiếng Anh, template và output tiếng Việt:** tiếng Anh tốn ít token hơn (ước lượng ít hơn 25–35%) và được model làm theo ổn định hơn; người dùng đọc tiếng Việt.
 
@@ -59,24 +62,39 @@ Mọi output nằm trong repo đang phân tích, ở `.analysis/<slug>/`. Luồn
 
 | Pha | Ai làm | Output | Điểm chính |
 |---|---|---|---|
-| **P0 Intake** | conversation chính | `01-intake.md` | Cách hiểu task, loại task, điểm mơ hồ (chưa hỏi), 3–8 câu hỏi nghiên cứu, điểm neo |
-| **P1 Recon** | subagent `code-recon` | `02-evidence.md` | Trả lời từng câu hỏi nghiên cứu bằng bằng chứng; 9 bước định vị; dừng khi đủ 3 điều kiện hoặc 5 lần đọc liền không có gì mới |
-| **P2 Clarify** | conversation chính + `question-reader` | `03-questions.md` | Cách hiểu task → quét 9 nhóm → lọc 2 điều kiện → nhóm A/B/C → reader test (tối đa 2 vòng) → **⏸ chờ người dùng** trả lời ngay dưới từng câu (hoặc trong chat) → ghi "Đã chốt" dưới từng câu |
-| **P3 Design** | conversation chính | `04-report.md` | Thực trạng dễ đọc, 2–3 phương án và đề xuất, giải pháp chi tiết theo file, rủi ro có grep, kế hoạch test, "Không làm" |
+| **P0 Intake** | conversation chính | `01-intake.md` | Đọc `kb/INDEX.md`, hiểu task, chọn mức, liệt kê thẻ liên quan, điểm neo, 0–5 câu hỏi nghiên cứu cho phần thẻ chưa có. Báo người dùng một dòng, không dừng |
+| **P1 Recon** | chính (mức nhỏ) hoặc subagent `code-recon` | `02-evidence.md` | Bước 0: `kb_check.py` trên các thẻ liên quan. Dò luồng phần còn thiếu; bắt buộc tìm nơi dùng vùng sẽ đổi; dừng khi đủ |
+| **P2 Clarify** | conversation chính | `03-questions.md` (nếu có câu hỏi) | Chỉ hỏi khi bị chặn thật; in đủ trong chat; **⏸ chờ** người dùng. Không có câu nào thì đi tiếp |
+| **P3 Design** | conversation chính | `04-report.md` | Luồng hiện tại (sơ đồ + bảng), phương án theo mức, giải pháp theo file, ảnh hưởng suy từ luồng, giả định, test, "Không làm", giới hạn |
 | **P4a Verify** | script | — | `verify_citations.py` trên 02, 03, 04 |
-| **P4b Verify** | subagent `analysis-reviewer` | — | 9 điểm kiểm (thêm 1 điểm về giới hạn nếu là báo cáo lite), `blocker` thì sửa (tối đa 2 vòng). Qua thì đặt `status: reviewed` |
-| **P5 Retro** | conversation chính | learning, đề xuất `REPO_MAP.md` | Người dùng gọi sau khi task đã code xong; so báo cáo và kế hoạch với diff thật |
+| **P4b Verify** | tự soát (nhỏ, vừa) hoặc subagent `analysis-reviewer` (lớn) | — | Tự soát: `status: checked`. Reviewer: `blocker` thì sửa (tối đa 2 vòng), qua thì `status: reviewed` |
+| **P5 Lưu kb** | conversation chính + script | `kb/flows/*.md`, `kb/INDEX.md` | Ghi hoặc cập nhật thẻ từ phần "Luồng" của sổ bằng chứng; `kb_check.py --fix --touch` |
+| **Retro** | conversation chính | learning, sửa thẻ | Người dùng gọi sau khi task đã code xong; so báo cáo và kế hoạch với diff thật |
 
-**Chế độ nhanh** (`mode: quick`): task nhỏ, đã rõ chỗ sửa, 1–2 file. Recon tự làm trong conversation chính, chỉ 1 phương án, nhưng vẫn bắt buộc có sổ bằng chứng và P4a.
+**Ba mức** (agent tự chọn, người dùng ép được, chỉ được nâng không được hạ):
 
-**Chế độ lite** (`mode: lite`): chỉ dùng khi người dùng yêu cầu. Luật riêng nằm ở `lite.md`, chỉ nạp khi cần để không làm tốn token của chế độ đầy đủ; giới hạn đọc nằm ở mục "Lite budget" của skill `code-recon`.
-- **Hỏi trước, đọc sau:** P0 hỏi tối đa 5 câu để thu hẹp chỗ cần đọc, vì recon tốn token nhất. Câu trả lời chỉ là gợi ý, không phải bằng chứng.
-- **Giới hạn recon:** tối đa 8 file, khoảng 25 lần gọi tool, thêm tối đa 1 lượt dò hẹp (3 file, 8 lần gọi). Subagent chạy Sonnet. Phần chưa đọc phải ghi vào "Chưa dò".
-- **Bỏ bớt:** `question-reader`, bảng so sánh phương án và P4b. **Vẫn giữ:** sổ bằng chứng, P4a, tìm chỗ dùng chung và bước chờ người dùng trả lời.
-- **Không che phần thiếu:** báo cáo có `status: checked` và mục "Giới hạn của lần phân tích". `code-planner` phải hỏi trước khi dùng báo cáo này. Retro không tính phần đã báo là chưa đọc thành lỗi của agent.
-- **Nâng cấp:** `/code-analyst full <slug>` dùng lại kết quả cũ và chỉ dò phần còn thiếu.
+| | Nhỏ | Vừa (mặc định) | Lớn |
+|---|---|---|---|
+| Khi nào | Biết chỗ sửa, ~1–3 file, không rủi ro | Còn lại | Tiền, quyền, xoá/migrate dữ liệu, API công khai, nhiều module, hoặc người dùng yêu cầu |
+| Recon | Agent chính, ~8 file / 25 lần gọi tool | 1 subagent, ~15 file / 50 lần gọi | Subagent, không giới hạn cứng, song song nếu nhiều vùng độc lập |
+| Phương án | 1 | 1 hoặc 2–3 nếu thật sự có | 2–3 nếu có, kèm bảng |
+| P4b | Tự soát | Tự soát | `analysis-reviewer` |
+| Mục "Giới hạn của lần phân tích" | Bắt buộc | Bắt buộc | Khi còn phần chưa kiểm |
 
-**Repo map:** `.analysis/REPO_MAP.md` gồm module chính, entry point, luồng quan trọng, quy ước, "chỗ hay bị nhầm". Mỗi mục gắn commit hash; recon kiểm lại các mục thuộc file đã đổi (`git diff --stat <hash>..HEAD`). Retro đề xuất cập nhật, người dùng duyệt.
+Chế độ lite cũ được gộp vào mức nhỏ: `lite` và "tiết kiệm token" giờ là mức nhỏ. Phần "hỏi trước để biết đọc ở đâu" thành một luật chung: không có thẻ và không tìm được điểm neo thì hỏi người dùng một câu chỉ chỗ.
+
+**Thẻ luồng** (`.analysis/kb/`): mỗi luồng nghiệp vụ một thẻ (kích hoạt, các bước, lưu dữ liệu, hiệu ứng phụ, nơi đọc lại, nhánh và cấu hình, test, chỗ hay nhầm, chưa dò), mỗi mục có `Nguồn:` + `Trích:`, gắn `verified_at` là commit đã kiểm. `INDEX.md` là mục lục kèm từ khoá. Cân bằng giữa dùng lại và phân tích lại:
+
+| `kb_check.py` báo | Nghĩa | Agent làm gì | Tốn |
+|---|---|---|---|
+| `fresh` | File trong thẻ không đổi từ `verified_at` | Dùng thẻ, ghi bằng chứng là `từ thẻ kb` | Gần 0 |
+| `changed` | File đổi nhưng mọi đoạn trích vẫn còn (script tự dời số dòng) | Chỉ đọc `git diff` của các file đổi; bước nào bị diff chạm thì đọc lại | Một diff |
+| `stale` | Có đoạn trích không còn | Đọc lại bước đó và các bước phía sau | Vài file |
+| `broken` | File bị xoá, đổi tên, hoặc commit không còn | Dò lại luồng, dùng thẻ làm điểm xuất phát | Như chưa có thẻ |
+
+Hai luật giữ cho thẻ không làm sai báo cáo: **chỗ sẽ sửa và hai bước liền kề luôn được đọc lại từ code thật**, dù thẻ còn mới; và thẻ chỉ chứa sự thật về code (không chứa giải pháp, quyết định hay giả định của task). Lý do chọn đoạn trích thay vì chỉ so commit: code đổi rất thường xuyên nhưng phần lớn không chạm luồng đang xét, so đoạn trích cho biết chính xác bước nào cần đọc lại. Đổi lại, một thay đổi nằm *giữa* các dòng được trích (ví dụ thêm một event mới) không làm đoạn trích lệch, nên với `changed` agent phải đọc cả diff chứ không chỉ tin đoạn trích.
+
+Thẻ được ghi tự động, không cần duyệt, vì nó nằm trong `.analysis/` (bộ nhớ làm việc của agent, thường gitignore) và luôn được kiểm lại trước khi dùng. Retro sửa thẻ theo code sau khi task đã làm xong.
 
 ## 5. Self-improvement
 
@@ -84,19 +102,19 @@ Chuyển thể từ [pskoett/self-improving-agent](https://github.com/pskoett/se
 
 | Scope | Nằm ở | Ví dụ | Promote vào |
 |---|---|---|---|
-| `repo` | `<repo>/.analysis/.learnings/` | "Quyền kiểm ở middleware `authz.ts`, không ở controller" | `REPO_MAP.md` của repo đó |
+| `repo` | `<repo>/.analysis/.learnings/` | "Quyền kiểm ở middleware `authz.ts`, không ở controller" | Thẻ luồng hoặc quy ước trong `kb/INDEX.md` của repo đó |
 | `agent` | `my-agent/.learnings/code-analyst/` | "Hay sót chỗ gọi qua event bus, cần grep tên event" | skill, checklist trong `my-agent` |
 
 **Nguồn tín hiệu**, xếp theo chất lượng:
 1. P5 Retro: so báo cáo và kế hoạch với diff thật.
-2. Người dùng sửa agent: sửa "Cách hiểu task", hỏi lại "X là gì?", sửa câu trả lời bị hiểu sai, sửa dàn ý kế hoạch.
+2. Người dùng sửa agent: sửa cách hiểu task hay một giả định, hỏi lại "X là gì?", sửa câu trả lời bị hiểu sai, sửa dàn ý kế hoạch.
 3. P4 thất bại: script báo trích dẫn sai, reviewer bắt lỗi.
 
 **Pattern-Key** (dạng `vùng.triệu-chứng`, danh sách đầy đủ trong `code-analyst/SKILL.md`):
 
 | Vùng | Key |
 |---|---|
-| `locate` | `missed-caller`, `missed-config`, `missed-event-path`, `missed-test`, `missed-other`, `wrong-research-answer`, `missing-research-question` |
+| `locate` | `missed-caller`, `missed-config`, `missed-event-path`, `missed-test`, `missed-other`, `stale-kb`, `overread`, `wrong-research-answer` |
 | `evidence` | `unread-claim`, `wrong-line` |
 | `clarify` | `should-have-asked`, `unnecessary-question`, `missing-context`, `misread-answer`, `misread-task` |
 | `design` | `ignored-existing-pattern`, `missed-side-effect`, `single-option`, `other` |
@@ -124,7 +142,8 @@ flowchart TD
 | Khẳng định không có bằng chứng | số câu trong báo cáo không có E# hay `file:dòng` | model chấm |
 | Độ phủ câu hỏi then chốt | case cài sẵn điểm mơ hồ; câu hỏi có trúng không | model chấm theo rubric |
 | Câu hỏi thừa | câu hỏi mà code đã trả lời được | model chấm |
-| Câu hỏi tự đủ nghĩa | reader test + checklist luật tự đủ nghĩa | model chấm + người chấm mẫu |
+| Câu hỏi ngắn, dễ hiểu | người chấm mẫu: trả lời được không cần mở code | người chấm |
+| Lợi ích của thẻ luồng | chạy 2 task liên tiếp cùng luồng; số file recon mở ở task thứ hai | code |
 | Độ khớp giải pháp | giải pháp so với diff thật: cùng chỗ sửa, cùng hướng | model chấm + người chấm mẫu |
 
 Bộ khởi đầu: 5–10 PR thật từ các repo hay làm, đủ loại task.
@@ -137,7 +156,7 @@ Cho một task khá lớn (recon đọc khoảng 25–40 file):
 |---|---|---|---|---|
 | P0 Intake | chính | ~20k | ~0,1M | ~2k |
 | P1 Recon | subagent | 80–120k | 2–4M | ~10k |
-| P2 Clarify + reader test | chính + Haiku | ~50k | 0,3–0,5M | ~8k |
+| P2 Clarify | chính | ~50k | 0,1–0,3M | ~3k |
 | P3 Design | chính | ~60k | 0,3–0,6M | ~10k |
 | P4 Verify | script + subagent | ~60k | 0,5–1M | ~5k |
 | **Tổng `code-analyst`** | | | **~3,5–6M** | **~40k** |
@@ -145,17 +164,18 @@ Cho một task khá lớn (recon đọc khoảng 25–40 file):
 | **Cả chuỗi tới khi có kế hoạch** | | | **~4,5–8M** | **~55–60k** |
 
 - Mỗi lần gọi tool, model đọc lại toàn bộ context, nên tổng cộng dồn lớn hơn nhiều so với context lớn nhất. Khoảng 85–95% là cache read (giá khoảng 1/10), quy ra tương đương 0,6–1,2M token input giá thường, cộng output.
-- **Recon chiếm 50–60%.** Muốn giảm thì giảm ở đây: cho subagent recon chạy Sonnet, dùng `REPO_MAP.md`, giới hạn số file.
+- **Recon chiếm 50–60%.** Đây là chỗ được giảm: 3 mức có ngân sách đọc, dừng khi đủ, và thẻ luồng khiến task sau không đọc lại luồng đã biết. Bảng trên là cho mức lớn và chưa tính thẻ.
 - Chờ người dùng trả lời lâu hơn TTL của cache thì lượt sau phải đọc lại context với giá đầy đủ. Mở conversation mới và chạy `continue <slug>` sẽ rẻ hơn, vì trạng thái nằm hết trong file.
-- **Chế độ lite** ước lượng khoảng 1,2–1,6M input cộng dồn, **thấp hơn khoảng 55–80%** so với `code-analyst` đầy đủ (3,5–6M). Giả định: recon gọi tool khoảng 25 lần với context trung bình khoảng 35k, cộng khoảng 0,3–0,7M cho các pha khác; không tính lượt dò thêm, reviewer hay nâng cấp. Đây là số token, không phải mức giảm chi phí: chi phí còn tuỳ cache, giá model và output. Nếu phải nâng cấp sau đó, tổng token có thể cao hơn chạy đầy đủ ngay từ đầu.
-- **Số đo của `analysis-reviewer` (2026-12-01, 6 lần chạy thật, Opus 5.5, trước khi tối ưu):** mỗi lần 1,6–4,5M input cộng dồn và 27–53k output, trung bình 2 lần mỗi session. Dòng P4, các dòng tổng và mức giảm của lite ở trên **đang quá thấp hoặc chưa đáng tin**, cần đo lại. Ở 4 lần tốn nhất (3,4–4,5M), 39–47 lần gọi tool mất 37–45 lượt, gần như mỗi lượt gọi một lần. Hai lần còn lại gọi 31–40 lần trong 10–14 lượt, tốn 1,6–2,9M dù context lớn hơn. Vì vậy reviewer được dặn **gộp các lần gọi độc lập vào cùng một lượt và không đọc trùng**. Các mục kiểm, số vòng, model và số lần gọi tool không bị cắt giảm. Chưa đo lại sau khi sửa.
+- **Mức nhỏ và vừa** ước lượng thấp hơn nhiều vì không có subagent (mức nhỏ), không có reviewer và có ngân sách đọc; chưa đo. Số cũ của chế độ lite (khoảng 1,2–1,6M) là mốc tham khảo cho mức nhỏ.
+- **Số đo của `analysis-reviewer` (2026-12-01, 6 lần chạy thật, Opus 5.5, trước khi tối ưu):** mỗi lần 1,6–4,5M input cộng dồn và 27–53k output, trung bình 2 lần mỗi session. Dòng P4 và các dòng tổng ở trên **đang quá thấp hoặc chưa đáng tin**, cần đo lại. Ở 4 lần tốn nhất (3,4–4,5M), 39–47 lần gọi tool mất 37–45 lượt, gần như mỗi lượt gọi một lần. Hai lần còn lại gọi 31–40 lần trong 10–14 lượt, tốn 1,6–2,9M dù context lớn hơn. Vì vậy reviewer được dặn **gộp các lần gọi độc lập vào cùng một lượt và không đọc trùng**. Các mục kiểm, số vòng, model và số lần gọi tool không bị cắt giảm. Chưa đo lại sau khi sửa.
 - Lần chạy thật đầu tiên cần đo bằng `/usage` để thay các số ước lượng này.
 
 ## 8. Trạng thái và việc còn lại
 
 | Việc | Trạng thái |
 |---|---|
-| Skill, template, 4 subagent, 2 script | Đã làm; script đã test trên dữ liệu mẫu |
+| Skill, template, 3 subagent, 3 script | Đã làm; script đã test trên dữ liệu mẫu |
+| 3 mức, thẻ luồng, câu hỏi ngắn (2026-12-03) | Đã làm; `kb_check.py` đã test trên repo mẫu. **Chưa chạy thật**: cần đo token và tốc độ ở task thứ hai trên cùng luồng |
 | 6 cải tiến mượn từ agent tương tự ([so sánh](code-analyst-comparison.md)) | Đã áp dụng |
 | `code-planner` | Đã làm |
 | **Chạy thật end-to-end** | **Chưa.** Việc tiếp theo: cài (`scripts/install.sh`) và chạy trên một task lớn thật, đo token, ghi learning |

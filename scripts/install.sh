@@ -158,7 +158,7 @@ Target directory:
 Examples:
   $0 code-analyst
   $0 --dry-run code-analyst
-  $0 agents/question-reader grounding-check
+  $0 agents/analysis-reviewer grounding-check
   $0 --uninstall code-analyst
   CLAUDE_CONFIG_DIR="\$HOME/.claude" $0 code-analyst
 

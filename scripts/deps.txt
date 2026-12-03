@@ -7,9 +7,10 @@
 
 # code-analyst and code-planner need each other, so they install and uninstall as
 # one set. Only code-analyst is @main: if both were, neither could be removed alone.
-@main: skills/code-analyst
+@main: skills/code-analyst skills/translate-vi
 
-skills/code-analyst: skills/code-planner skills/code-recon skills/clarify-questions skills/grounding-check skills/self-improvement agents/code-recon agents/question-reader agents/analysis-reviewer
+skills/code-analyst: skills/code-planner skills/code-recon skills/clarify-questions skills/grounding-check skills/self-improvement agents/code-recon agents/analysis-reviewer
 skills/code-planner: skills/code-analyst skills/grounding-check skills/self-improvement agents/plan-reviewer
-skills/clarify-questions: agents/question-reader
+skills/translate-vi: agents/translation-reviewer skills/self-improvement
 agents/code-recon: skills/code-recon skills/grounding-check
+skills/code-recon: skills/grounding-check

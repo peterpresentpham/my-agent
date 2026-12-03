@@ -32,30 +32,29 @@ Uninstalling one item also removes its dependencies, except main agents and anyt
 
 ### code-analyst
 
-Analyzes a codebase for a task. It reads code with `file:line` evidence, asks self-contained clarifying questions, then writes a report: current state, 2–3 approaches, and a recommended solution. Design: [docs/agents/code-analyst.md](docs/agents/code-analyst.md).
+Analyzes a codebase for a task by tracing its data flow (trigger, processing, storage, side effects, readers) with `file:line` evidence. It asks only what the code cannot answer and what changes the solution, then writes a report: the current flow, the approach(es), and a recommended solution. Each analysis saves **flow cards** in `.analysis/kb/`, checked against the code by a script, so later tasks re-read less. Design: [docs/agents/code-analyst.md](docs/agents/code-analyst.md).
 
 ```
-/code-analyst <task>
-/code-analyst lite <task>
-/code-analyst full <slug>
+/code-analyst [nhỏ|vừa|lớn] <task>
+/code-analyst lớn <slug>
 /code-analyst continue <slug>
 /code-analyst retro <slug> [base..head]
 ```
 
-- `<task>`: a new task; the description may be vague.
-- `lite`: save tokens. It asks for context first, reads within a small budget, proposes one approach and skips the independent review. The report lists what was not checked.
-- `full`: upgrade a lite analysis, reusing its evidence and your answers.
+- `<task>`: a new task; the description may be vague. The agent picks a level (small, medium, large) and says why; you can force one. `lite` means small.
+- `lớn <slug>`: upgrade an existing analysis to the large level (more reading plus an independent review).
 - `continue`: resume after answering questions, or from a new conversation.
-- `retro`: after the task is coded, compare the report with the real diff and log learnings.
+- `retro`: after the task is coded, compare the report with the real diff, log learnings and fix the flow cards.
 
-Output goes to `<repo>/.analysis/<slug>/`:
+Output goes to `<repo>/.analysis/`:
 
 | File | Content |
 |---|---|
-| `01-intake.md` | Task understanding, research questions |
-| `02-evidence.md` | Evidence ledger with `file:line` quotes |
-| `03-questions.md` | Clarifying questions and answers |
-| `04-report.md` | Current state, approaches, solution |
+| `kb/INDEX.md`, `kb/flows/*.md` | Flow cards reused across tasks |
+| `<slug>/01-intake.md` | Task understanding, level, matching cards |
+| `<slug>/02-evidence.md` | Evidence ledger: the flow, users of the change area, `file:line` quotes |
+| `<slug>/03-questions.md` | Questions and answers (only if something had to be asked) |
+| `<slug>/04-report.md` | Current flow, approaches, solution, impact, assumptions |
 
 ### code-planner
 
@@ -70,6 +69,18 @@ Turns a reviewed `code-analyst` report into an implementation plan for fairly la
 - `<slug>`: draft the outline, then stop for your approval.
 - `continue`: write the detailed phases after approval.
 - `next`: print a brief of the next phase to hand to another conversation.
+
+### translate-vi
+
+Translates English fiction (a short story or a whole book) into natural Vietnamese. It first writes a translation bible (characters, a speaker-to-listener pronoun matrix, how the narrator refers to each character, terms) and waits for your approval, then translates segment by segment with paragraph alignment, script checks and an independent editor. Design: [docs/agents/translate-vi.md](docs/agents/translate-vi.md).
+
+```
+/translate-vi <file>
+/translate-vi continue <slug>
+/translate-vi check <slug>
+```
+
+Output goes to `translations/<slug>/` in the current folder; the final text is `translation.vi.md`.
 
 ### self-improvement
 
