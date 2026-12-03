@@ -34,6 +34,8 @@
 ├── skills/
 │   ├── code-analyst/            # điều phối P0→P5, chạy trong conversation chính
 │   │   ├── SKILL.md             # 3 mức, các pha, lưu kb
+│   │   ├── retro.md             # chế độ retro, chỉ nạp khi dùng
+│   │   ├── pattern-keys.md      # bảng Pattern-Key, chỉ nạp khi ghi learning
 │   │   └── templates/           # 01-intake, 03-questions, 04-report, kb-flow, kb-INDEX (tiếng Việt)
 │   ├── code-recon/              # dò theo luồng + dùng lại thẻ + luật bằng chứng
 │   │   ├── SKILL.md
@@ -41,7 +43,7 @@
 │   │   ├── scripts/kb_check.py  # thẻ luồng còn đúng không: fresh / changed / stale / broken
 │   │   └── templates/02-evidence.md
 │   ├── clarify-questions/       # khi nào hỏi, cách viết câu hỏi ngắn
-│   ├── grounding-check/         # + scripts/verify_citations.py
+│   ├── grounding-check/         # + scripts/verify_citations.py (--fix tự sửa lỗi máy móc)
 │   ├── self-improvement/        # + scripts/learnings.py
 │   └── code-planner/            # pha sau: kế hoạch triển khai (xem code-planner.md)
 └── agents/
@@ -175,6 +177,7 @@ Cho một task khá lớn (recon đọc khoảng 25–40 file):
 | Việc | Trạng thái |
 |---|---|
 | Skill, template, 3 subagent, 3 script | Đã làm; script đã test trên dữ liệu mẫu |
+| Vòng self-improvement đầu (2026-12-03): luật từ ~55 learning cho recon, analyst, planner; `verify_citations.py --fix`; tách `retro.md`, `pattern-keys.md` để mỗi lần chạy nạp ít hơn | Đã làm, chưa chạy thật |
 | 3 mức, thẻ luồng, câu hỏi ngắn (2026-12-03) | Đã làm; `kb_check.py` đã test trên repo mẫu. **Chưa chạy thật**: cần đo token và tốc độ ở task thứ hai trên cùng luồng |
 | 6 cải tiến mượn từ agent tương tự ([so sánh](code-analyst-comparison.md)) | Đã áp dụng |
 | `code-planner` | Đã làm |

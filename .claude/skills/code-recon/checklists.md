@@ -1,6 +1,6 @@
 # Recon checklists by task type
 
-Use on top of the general strategy in `SKILL.md`. For items that do not apply, write "N/A + reason" in the "Nhật ký dò" section.
+Use on top of the flow tracing in `SKILL.md`: all applicable items at level `large`, only the items the task clearly needs at `medium`. Skip items that do not apply without logging them.
 
 <!-- Self-improvement: lines added from learnings end with (learning: <id>). -->
 

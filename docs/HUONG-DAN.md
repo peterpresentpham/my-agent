@@ -371,7 +371,7 @@ Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thư�
 | `code-planner` từ chối lập kế hoạch | Báo cáo chưa `status: reviewed` (báo cáo `checked` thì cần bạn đồng ý trước), còn câu hỏi chưa chốt, hoặc chưa chọn phương án. Chạy `/code-analyst continue <slug>`. |
 | Agent đọc lại luồng đã phân tích trước đó | Xem `.analysis/kb/INDEX.md` có luồng đó không, và từ khoá có khớp cách bạn mô tả task không. Thẻ có thể đã `stale` vì code đổi; chạy `kb_check.py` để xem. |
 | Thẻ luồng nói sai về code | Bảo agent sửa thẻ và ghi learning `locate.stale-kb`. Thẻ hỏng nặng thì xoá file thẻ và dòng của nó trong `INDEX.md`; lần sau agent dò lại. |
-| Muốn kiểm trích dẫn bằng tay | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/*.md` |
+| Muốn kiểm trích dẫn bằng tay | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/04-report.md`. Thêm `--fix` để script tự sửa số dòng bị lệch và tên file thiếu đường dẫn (đừng dùng `--fix` cho `03-questions.md`, file có câu trả lời của bạn). |
 
 ## 9. Cấu trúc repo
 

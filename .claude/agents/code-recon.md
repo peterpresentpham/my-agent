@@ -14,6 +14,6 @@ Limits:
 
 Scripts (in the skill directories, usually `~/.claude*/skills/<skill>/scripts/` or `.claude/skills/<skill>/scripts/`):
 - `code-recon/scripts/kb_check.py --root <repo root> --fix <cards>`: card freshness (step 0 of the skill). `--fix` only rewrites line numbers inside the cards; never pass `--touch`.
-- `grounding-check/scripts/verify_citations.py --root <repo root> <evidence file>`: run before returning and fix errors until it passes.
+- `grounding-check/scripts/verify_citations.py --root <repo root> --fix <evidence file>`: run before returning; `--fix` corrects moved line numbers and bare file names, fix the rest yourself until it passes.
 
-In the returned summary, include one line with the citation check result and list the citations you had to fix (the caller will log learnings).
+In the returned summary, include one line with the citation check result and list the citations you had to fix by hand (the caller will log learnings; fixes made by `--fix` are not learnings).

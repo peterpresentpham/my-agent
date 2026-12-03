@@ -76,26 +76,8 @@ def read_frontmatter(lines):
 
 
 def find_snippet(content, body, start, end):
-    """Return 'ok', ('moved', new_start, new_end) or 'missing'."""
-    wanted = [vc.norm(x) for x in body if vc.norm(x) and not vc.ELLIPSIS_RE.match(vc.norm(x))]
-    if not wanted:
-        return "ok"
-    normed = [vc.norm(x) for x in content]
-    span = end - start
-
-    def matches_at(lo, hi):
-        window = [w for w in normed[max(0, lo):min(len(normed), hi)] if w]
-        return all(any(s in w for w in window) for s in wanted)
-
-    if end <= len(content) and matches_at(start - 1 - SLACK, end + SLACK):
-        return "ok"
-    candidates = []
-    for k, w in enumerate(normed):
-        if w and wanted[0] in w and matches_at(k, k + span + 1 + SLACK):
-            candidates.append(k + 1)
-    if len(candidates) == 1:
-        return ("moved", candidates[0], candidates[0] + span)
-    return "missing"
+    """Return 'ok', ('moved', new_start, new_end) or 'missing' (shared with verify_citations)."""
+    return vc.locate_snippet(content, body, start, end, SLACK)
 
 
 def check_card(path, root, head):

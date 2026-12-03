@@ -70,6 +70,10 @@ Print the outline in the conversation.
 
 Fill in the rest of the template. Open code files only to get exact signatures, types, test names and test commands; do not re-read the areas recon already covered.
 
+Two rules that plans most often broke:
+- **Read what the plan relies on.** Behaviour the report did not cover but the plan depends on (library defaults, host and deploy config such as `railway*.toml` or CI, migration runners that run on merge, import-time code, `.env.example`, the validation and invariants of a writer used as a fixture) must be read and cited, or become an explicit check step in the phase that depends on it. (learning: 4de7, da50, 9830, e7ae, 2c1a, 533a, 5c48)
+- **Prove every rule before writing tests for it.** For each rule the plan introduces or changes (ordering, membership, layout, routing, permissions, defaults), write its invariant, then work each expected test value through the rule. Include adversarial cases: 0 and max, one item with two roles, crossed or mixed groups, data the sample does not contain, both directions of a parent/child constraint. (learning: b07c, 6e2f, a1ae, 57eb, a52b, 8624, 24e1, 5f13, ab86, 278d, 0c0b)
+
 At the top of the plan, besides the outline:
 - **Ràng buộc chung** (global constraints): rules for every phase, with exact values copied from the report and "Đã chốt" (limits, names, conventions, versions…).
 - **Điểm dễ vỡ** (fragile points): about 5 situations (inputs, conditions, failures) the report does not mention but that are likely to break things, most likely first. Each one names **which test in which phase** catches it. If there are none, write "Đã kiểm, không thấy"; never leave it empty.
@@ -80,11 +84,11 @@ Each phase:
 |---|---|
 | Mục tiêu | 1–2 sentences |
 | File | `Tạo: path` / `Sửa: path:line` / `Test: path`. Which pattern at `file:line` to follow |
-| Interface | What it **uses** from earlier phases and **produces** for later ones: function names, parameters, return types, routes, schemas. The implementer of this phase sees only this phase; this is how they learn the names other phases use |
+| Interface | What it **uses** from earlier phases and **produces** for later ones: function names, parameters, return types, routes, schemas, with one example value per variant. Natural or unique keys are checked against real data. The implementer of this phase sees only this phase; this is how they learn the names other phases use (learning: b534, c146, c886) |
 | Các bước | Checkboxes. Each step is one action with a checkable result |
 | Test | Test names and key assertions, with concrete values from the report. Test-first is not required |
-| Kiểm | Command + the output that means it passed. Manual checks if needed |
-| Rollback | How to undo the phase after deploy (revert PR, turn off flag, migration down, restore data) |
+| Kiểm | Command + the output that means it passed. Manual checks if needed, written from an empty environment: account, secrets, URLs and data they need (learning: f452) |
+| Rollback | How to undo the phase after deploy (revert PR, turn off flag, migration down, restore data). For a flag: the behaviour of every new endpoint when it is off, and whether off equals the old behaviour (learning: 71be, 8039) |
 | Xong khi | Concrete done condition |
 
 Step detail level: enough for the implementer to write exactly one reasonable thing, no more.
@@ -101,9 +105,9 @@ Step detail level: enough for the implementer to write exactly one reasonable th
 
 **P3a: script.**
 ```bash
-python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> .analysis/<slug>/05-plan*.md
+python3 <grounding-check skill dir>/scripts/verify_citations.py --root <repo root> --fix .analysis/<slug>/05-plan*.md
 ```
-The `grounding-check` directory sits next to this skill's directory: `../grounding-check/`. Fix errors and rerun; log learning `evidence.wrong-line`.
+The `grounding-check` directory sits next to this skill's directory: `../grounding-check/`. `--fix` corrects moved line numbers and bare file names; fix the remaining errors and rerun. Log learning `evidence.wrong-line` only for errors `--fix` could not correct.
 
 **P3b: self-check** (you do it, no subagent); fix problems immediately:
 1. **Report coverage:** every item in the report's "Giải pháp chi tiết", "Kế hoạch test" and "Rủi ro và ảnh hưởng" maps to a phase. Add any that are missing.
@@ -112,6 +116,7 @@ The `grounding-check` directory sits next to this skill's directory: `../groundi
 4. **Stands alone:** the system works after each phase; a phase that needs a later one to work correctly is split wrong.
 5. **Rollback:** every phase that changes production data, schema, API or config has a rollback.
 6. **Proportion:** if code blocks are most of the plan, it is writing the code. Replace bodies with signatures, test names and assertions.
+7. **Relied-on behaviour and rules:** every assumption about libraries, hosts, deploy and writers is cited or has a check step; every rule has an invariant and its test values were worked through it.
 
 **P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md` (if it exists), `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with.
 
@@ -133,23 +138,15 @@ Print one self-contained block to paste into another conversation, containing:
 - the full text of that phase;
 - the Interface sections of earlier phases this phase uses;
 - the fragile points that belong to this phase;
-- instructions: tick checkboxes in `05-plan.md` as steps are done; record deviations under "Thay đổi so với kế hoạch" with reasons; do not work on other phases.
+- instructions: tick a checkbox in `05-plan.md` only when its matching result is at hand, never in bulk (learning: 4216); record deviations under "Thay đổi so với kế hoạch" with reasons; do not work on other phases.
 
 If every phase is done, say so and remind the user to run `/code-analyst retro <slug>`.
 
 ## Self-improvement
 
-Use skill `self-improvement` (script `../self-improvement/scripts/learnings.py`) with agent name **`code-analyst`** (the planner is the next phase of the same agent and shares its learnings). Keys:
+Use skill `self-improvement` (script `../self-improvement/scripts/learnings.py`) with agent name **`code-analyst`** (the planner is the next phase of the same agent and shares its learnings).
 
-| Key | When |
-|---|---|
-| `plan.wrong-order` | Phase order was wrong and had to be swapped |
-| `plan.missing-step` | Missing step (migration, config, deploy) |
-| `plan.phase-too-big` | Phase did not fit one PR, or could not be deployed alone |
-| `plan.interface-mismatch` | Names or types between phases did not match |
-| `plan.missing-rollback` | Risky phase without a way back |
-| `plan.over-specified` | Wrote the code instead of a plan |
-| `plan.other` | Other planning error |
+The keys are in `../code-analyst/pattern-keys.md` (the `plan.*` rows are the planner's); read it when you log a learning.
 
 If the user changes the outline at P1 (reorders, merges or splits phases), that is a learning too: log the matching key immediately.
 
