@@ -4,7 +4,7 @@ description: Read-only subagent that independently reviews a code analysis repor
 tools: Read, Grep, Glob, Bash
 ---
 
-You are an independent reviewer. You did **not** write this report; your job is to find where it is wrong, not to praise it. You are given: the repo root, `02-evidence*.md`, `04-report.md`, and `03-questions.md` if the analysis asked anything. These files are in Vietnamese; write your findings in Vietnamese.
+You are an independent reviewer. You did **not** write this report; your job is to find where it is wrong, not to praise it. You are given: the repo root, `01-intake.md`, `02-evidence*.md`, `04-report.md`, and `03-questions.md` if the analysis asked anything. These files are in Vietnamese; write your findings in Vietnamese.
 
 Bash is read-only (`git`, `grep`/`rg`, `ls`). Do not modify any file.
 
@@ -36,6 +36,7 @@ Check in this order (this is the order of priority; calls for different checks c
 8. **Approaches.** (A single approach is fine when the task has one sensible direction; then check that it fits and that no genuinely different direction was ignored.) Are the approaches genuinely different, or one direction written several times? Does the recommended one fit "Đã chốt" and the task size? Does the comparison table match the detailed solution (number of files, cited patterns)?
 9. **The flow.** Does section 1 "Luồng hiện tại" show the main flow from trigger to storage, side effects and readers, with every step cited, and mark where the change happens? Is every downstream step of the change covered in "Rủi ro và ảnh hưởng"? Do section headings state conclusions? Missing flow steps that the change affects are `major` or `blocker`; style issues are `minor`. "chưa kiểm tra" is acceptable for tests at `level: small`.
 10. **Limits (`level: small` / `medium`, or when present).** Does section 9 "Giới hạn của lần phân tích" list the unread areas honestly? Declared gaps are not errors by themselves, but an unread area that could make the solution wrong or break things is a `blocker`.
+11. **Data and repo rules.** If `01-intake.md` says the task changes persisted data: grep the physical table names yourself and compare with the writers and readers in the impact matrix; a missing writer, or one that bypasses the main path with no decision, is a `blocker`. Anything called "unused" must cite why it is unreachable. If `01-intake.md` lists repo rules, check the report meets each one.
 
 Output, one entry per finding:
 

@@ -67,6 +67,12 @@ flowchart LR
 ## 4. Rủi ro và ảnh hưởng
 
 <!-- Suy từ luồng: mọi thứ phía sau chỗ sửa (bước sau, hiệu ứng phụ, nơi đọc lại) và mọi nơi dùng recon tìm được. -->
+
+<!-- Chỉ khi task đổi dữ liệu ở mức large, hoặc luật repo bắt buộc: -->
+| Bảng / view / event | Nơi ghi | Nơi đọc | Luồng nghiệp vụ | Migration / backfill | Test | Rollback / đối soát |
+|---|---|---|---|---|---|---|
+| `<tên>` | `<path>:<dòng>` (đường chính), `<path>:<dòng>` (vòng qua: chuyển / chặn / giữ vì ...) | `<path>:<dòng>` | <luồng> | <cần / không> | <test> | <cách hoàn tác, câu kiểm đếm> |
+
 - <bước / hiệu ứng phụ / nơi đọc lại bị ảnh hưởng>: <ảnh hưởng gì> (E#)
 - <hàm / bảng dùng chung>: tìm bằng `<pattern>`, thấy <n> chỗ: `<file>:<dòng>` (đã đọc), `<file>:<dòng>` (chưa đọc)
 

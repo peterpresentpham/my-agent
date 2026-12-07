@@ -15,12 +15,16 @@ repo_commit: <git rev-parse --short HEAD>
 - **Mục tiêu:** <người dùng/hệ thống sẽ làm được gì sau khi xong>
 - **Phạm vi:** <trong / ngoài phạm vi, nếu đoán được>
 - **Xong khi:** <tiêu chí kiểm được>
+- **Đổi dữ liệu lưu trữ:** có / không  <!-- ghi, schema, ý nghĩa hoặc chủ sở hữu của dữ liệu đã lưu -->
 
 ## Mức phân tích
 <small / medium / large> vì <lý do một dòng: quy mô, vùng rủi ro, hoặc người dùng chọn>
 
 ## Thẻ kb liên quan
 - `flows/<thẻ>.md`: <luồng>  <!-- Không có thì ghi "Chưa có". -->
+
+## Luật của repo áp dụng cho task
+- <luật>: `<AGENTS.md hoặc tài liệu>`  <!-- Không có thì ghi "Không có". -->
 
 ## Điểm neo cho recon
 - Từ khoá: <tên màn hình, route, API, bảng, chuỗi UI, mã lỗi...>

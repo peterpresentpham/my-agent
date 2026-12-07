@@ -30,9 +30,11 @@ repo_commit: <git rev-parse --short HEAD>
 
 ## Nơi dùng vùng sẽ đổi
 
-| Hàm / bảng / event | Cách tìm | Nơi dùng | Đã mở |
-|---|---|---|---|
-| `<tên>` | `<pattern grep>` | `<path>:<dòng>`, ... | có (E#) / chưa đọc |
+| Hàm / bảng / event | Cách tìm | Nơi dùng | Ghi / đọc | Đã mở |
+|---|---|---|---|---|
+| `<tên>` | `<pattern grep>` | `<path>:<dòng>`, ... | ghi / đọc / cả hai; <ghi vòng qua đường chính?> | có (E#) / chưa đọc / chưa xác minh |
+
+<!-- Task đổi dữ liệu: thêm các dòng cho trigger, view, function, policy, cascade tìm thấy trong migration. -->
 
 ## Trả lời câu hỏi nghiên cứu
 

@@ -74,8 +74,8 @@ Mỗi pha:
 | Các bước | Checkbox, mỗi bước một hành động có kết quả kiểm được |
 | Test | Tên test và assertion chính, có giá trị cụ thể. Không bắt buộc viết test trước |
 | Kiểm | Lệnh chạy và output mong đợi; các bước kiểm tay |
-| Rollback | Revert PR, tắt flag, migration down, khôi phục dữ liệu |
-| Xong khi | Điều kiện cụ thể |
+| Rollback | Revert PR, tắt flag, migration down, khôi phục dữ liệu. Pha có backfill hoặc sửa dữ liệu: chạy thử trước, đếm trước/sau, câu đối soát, môi trường đích ghi rõ |
+| Xong khi | Điều kiện cụ thể, ghi rõ đạt mức nào: `implemented` (đã merge), `verified` (đã kiểm trên môi trường thật), `rolled out` (đã bật cho người dùng) |
 
 Cuối file có mục **"Thay đổi so với kế hoạch"** để người làm ghi lại chỗ làm khác và lý do. Retro dùng mục này.
 

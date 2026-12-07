@@ -47,14 +47,15 @@ Script paths: `<skills>` below is the directory that contains this skill's direc
 ## P0 Intake → `01-intake.md`
 
 1. If `.analysis/kb/INDEX.md` exists, read it and note the cards that match the task. (A legacy `.analysis/REPO_MAP.md` may be read as hints; it is not evidence.)
-2. Write `01-intake.md` per `templates/01-intake.md`, short: the task as you understand it, type (`feature` | `bug` | `refactor` | `status`), level and why, matching cards, anchors, and research questions **only** for what the cards do not cover (0–5, about the current state only, never about how to build it).
-3. Print one line: level, why, and your understanding of the task in one sentence. Do not wait.
-4. No card and no anchor after a few file-name searches: ask the user where the code lives (one open question, skill `clarify-questions`) and **⏸ wait**.
+2. **Repo rules.** If the INDEX has a "Luật của repo" section whose `Nguồn:` commits still equal each file's last commit (`git log -1 --format=%h -- <file>`), use it. Otherwise read the target repo's `AGENTS.md` / `CLAUDE.md` (root, and the folder of the task's code if it has one) and, only for the parts that touch this kind of task, the documents they make mandatory. Write the rules that bind the analysis (required reading, required report content such as an impact matrix, forbidden actions) into `01-intake.md`; P5 copies them into the INDEX. The report must satisfy them or say why not. Rules about committing, deploying or running things do not apply to a read-only analysis. (user request: repo protocols)
+3. Write `01-intake.md` per `templates/01-intake.md`, short: the task as you understand it, type (`feature` | `bug` | `refactor` | `status`), whether it **changes persisted data** (writes, schema, meaning or ownership of stored data), level and why, matching cards, repo rules, anchors, and research questions **only** for what the cards do not cover (0–5, about the current state only, never about how to build it).
+4. Print one line: level, why, and your understanding of the task in one sentence. Do not wait.
+5. No card and no anchor after a few file-name searches: ask the user where the code lives (one open question, skill `clarify-questions`) and **⏸ wait**.
 
 ## P1 Recon → `02-evidence.md`
 
 - **`small`:** follow skill `code-recon` yourself (read `<skills>/code-recon/SKILL.md` if it is not loaded), with its `small` budget, and write the ledger with template `<skills>/code-recon/templates/02-evidence.md`.
-- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards. When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
+- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards, whether the task changes persisted data, and the repo rules that concern recon. When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
 
 You get a summary back. Do not re-read what recon read; open a file only to check a claim the solution depends on.
 
@@ -72,7 +73,9 @@ Use `templates/04-report.md`. Every claim about code cites an E# or `file:line`,
   - Before proposing a new mechanism (table, signal, flag, helper, audit), grep for one that already solves the same problem, and check later migrations and contract checks that may have disabled or retired it. (learning: 16d7, a4f5, 3490, b314)
   - A switch, kill-switch or rollback flag in the solution: state, per endpoint and side effect, what it stops and what it does not, and whether turning it off restores the old behaviour exactly. (learning: 5539, 76ae, 71be, 3a62)
 - **Impact** is derived from the flow: everything **downstream** of the change (later steps, side effects, readers) and every user found by recon, opened or marked "chưa đọc".
-- Also: test plan, "Không làm", "Giả định" (each with its grounds; the user may correct them), "Điểm đáng lo", and "Giới hạn của lần phân tích" (mandatory at `small` and `medium`).
+  - When the task changes persisted data, at `large` (or when a repo rule requires it): section 4 opens with the impact matrix of the template, one row per table, view or event touched: writers, readers, business flows, migration/backfill, tests, rollback/reconciliation. Every writer that bypasses the main write path's validation or side effects gets a decision: route through the main path, block it, or keep it as a stated exception. (user request: repo protocols)
+  - Never call a path, endpoint or job "unused" without evidence that it is not registered (route table, job/worker registration, config). Without that evidence write "chưa xác minh". (user request: repo protocols)
+- Also: test plan, "Không làm", "Giả định" (each with its grounds; the user may correct them), "Điểm đáng lo", and "Giới hạn của lần phân tích" (mandatory at `small` and `medium`; when the schema is known only from migrations, say so there, since the live database may differ).
 - `status` tasks: only sections 1, "Điểm đáng lo" and "Giới hạn" when relevant.
 
 ## P4 Verify
@@ -86,13 +89,13 @@ python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> 
 
 **P4b, `small` / `medium`: self-check** without opening new files: every code claim has a source; the place to change and its neighbours are `đã đọc`, not `từ thẻ kb`; every user of the change area appears in the impact section or in "Giới hạn"; the solution matches every `**Đã chốt:**`; assumptions are listed. Set `status: checked`.
 
-**P4b, `large` (or when the user asks): independent reviewer.** Delegate to `analysis-reviewer` with the repo root, `02-evidence*.md`, `04-report.md` and `03-questions.md` if present. On `blocker` findings, fix and review again, at most 2 rounds. Log a learning for every finding you agree with. Set `status: reviewed` once P4a passes and no `blocker` remains.
+**P4b, `large` (or when the user asks): independent reviewer.** Delegate to `analysis-reviewer` with the repo root, `01-intake.md`, `02-evidence*.md`, `04-report.md` and `03-questions.md` if present. On `blocker` findings, fix and review again, at most 2 rounds. Log a learning for every finding you agree with. Set `status: reviewed` once P4a passes and no `blocker` remains.
 
 ## P5 Save to kb (every level, after P4)
 
 1. For each flow in the ledger's "Luồng": update its card in `.analysis/kb/flows/` if one exists, else create one per `templates/kb-flow.md` (file name: the flow in 2–4 English words, kebab-case). Copy steps from E# entries with their `Nguồn:` and `Trích:` (one to three characteristic lines). Add steps, side effects, readers and branches newly found; fix or remove what this task proved wrong; add the slug to `tasks:`.
 2. Cards hold only **facts about how the code runs**, read in this task or kept from a still-valid card. Never the solution, the task's decisions or assumptions. What was not read goes to "Chưa dò"; traps found go to "Chỗ hay nhầm".
-3. Update `.analysis/kb/INDEX.md` (create it from `templates/kb-INDEX.md`): one row per card with keywords someone would search for next time. Add repo-wide conventions you confirmed.
+3. Update `.analysis/kb/INDEX.md` (create it from `templates/kb-INDEX.md`): one row per card with keywords someone would search for next time. Add repo-wide conventions you confirmed. If P0 read the repo rules from their files, write them to "Luật của repo" with `Nguồn:` set to each file's last commit.
 4. Run `python3 <skills>/code-recon/scripts/kb_check.py --root <repo root> --fix --touch <cards you wrote>`. Every card must end `fresh` or touched; fix any stale quote.
 5. Tell the user in one line which cards were created or updated.
 

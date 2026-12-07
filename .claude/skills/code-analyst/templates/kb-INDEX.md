@@ -9,5 +9,10 @@
 |---|---|---|---|
 | <tên luồng> | `flows/<tên-thẻ>.md` | <tên màn hình, route, bảng, event, chuỗi UI> | `<path>`, `<path>` |
 
+## Luật của repo
+<!-- Tóm tắt luật trong AGENTS.md / CLAUDE.md và tài liệu bắt buộc có ảnh hưởng tới phân tích. <commit> = commit cuối đụng file (git log -1 --format=%h -- <file>); khác đi thì đọc lại file đó. -->
+- Nguồn: `AGENTS.md` @ <commit>, `<tài liệu>` @ <commit>
+- <luật>: <khi nào áp dụng>
+
 ## Quy ước chung của repo
 - <ví dụ: quyền kiểm ở middleware, không ở controller; data fetching qua hook trong `src/api/`>

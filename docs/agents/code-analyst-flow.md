@@ -137,7 +137,7 @@ flowchart TD
 
     RESUME --> P2 & P3 & P5
 
-    P0["P0 Intake: đọc kb/INDEX.md,<br/>chọn mức, 01-intake.md"] --> ANCHOR{"Có thẻ<br/>hoặc điểm neo?"}
+    P0["P0 Intake: đọc kb/INDEX.md<br/>và luật repo (AGENTS.md),<br/>chọn mức, 01-intake.md"] --> ANCHOR{"Có thẻ<br/>hoặc điểm neo?"}
     ANCHOR -->|"không"| ASKW[["⏸ Hỏi bạn code nằm ở đâu"]] --> P1
     ANCHOR -->|"có"| P1["P1 Recon<br/>nhỏ: tự dò · vừa/lớn: subagent<br/>02-evidence.md"]
 

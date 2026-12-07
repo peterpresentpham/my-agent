@@ -25,6 +25,8 @@
 | Báo cáo khó đọc | Tài liệu dài khiến người dùng không nắm được hệ thống | Báo cáo **mở đầu bằng sơ đồ luồng** và bảng các bước, đánh dấu chỗ sẽ sửa; tiêu đề mục **nêu kết luận**; ảnh hưởng suy từ các bước phía sau chỗ sửa |
 | Context đầy, chất lượng tụt | Nên giữ context dưới khoảng 50% | Mỗi pha ghi ra file; việc đọc nặng giao cho subagent, chỉ nhận về tóm tắt ≤ 40 dòng |
 | Mỗi lần học lại repo từ đầu | Bộ nhớ repo cải thiện định vị code (Repository Memory) | **Thẻ luồng** trong `.analysis/kb/`, ghi tự động sau mỗi task. Script `kb_check.py` dùng đoạn trích để biết thẻ còn đúng không (mục 4) |
+| Sót chỗ ghi dữ liệu hoặc đối tượng tầng DB | Task đổi dữ liệu mà chỉ tìm theo tên hàm thì sót SQL thô, seed, script admin, trigger, view, cascade (rút từ protocol của repo `teencare-mentor-applicant`) | Khi task **đổi dữ liệu lưu trữ**: grep tên bảng/cột thật, liệt kê mọi chỗ ghi và đọc, đánh dấu chỗ ghi vòng qua đường chính; tìm trigger, view, function, RLS, cascade trong migration. Không kết luận "không dùng" khi chưa có bằng chứng không đăng ký, mà ghi "chưa xác minh". Mức lớn: **bảng ảnh hưởng** trong báo cáo, reviewer tự grep để đối chiếu |
+| Không theo luật riêng của repo | Mỗi repo có thể có `AGENTS.md`/`CLAUDE.md` đặt yêu cầu riêng (ví dụ bắt buộc bảng ảnh hưởng) | P0 đọc luật của repo, tóm vào mục "Luật của repo" trong `kb/INDEX.md` để task sau không đọc lại; báo cáo phải đáp ứng hoặc nói lý do |
 | Đọc quá nhiều, chạy lâu cả với task nhỏ | Quan sát khi dùng thật | **3 mức** nhỏ / vừa / lớn với ngân sách đọc; dừng khi đủ để chọn chỗ sửa và biết ảnh hưởng, không phải khi đã quét hết |
 
 ## 3. Kiến trúc
@@ -64,8 +66,8 @@ Mọi output nằm trong repo đang phân tích, ở `.analysis/<slug>/`. Luồn
 
 | Pha | Ai làm | Output | Điểm chính |
 |---|---|---|---|
-| **P0 Intake** | conversation chính | `01-intake.md` | Đọc `kb/INDEX.md`, hiểu task, chọn mức, liệt kê thẻ liên quan, điểm neo, 0–5 câu hỏi nghiên cứu cho phần thẻ chưa có. Báo người dùng một dòng, không dừng |
-| **P1 Recon** | chính (mức nhỏ) hoặc subagent `code-recon` | `02-evidence.md` | Bước 0: `kb_check.py` trên các thẻ liên quan. Dò luồng phần còn thiếu; bắt buộc tìm nơi dùng vùng sẽ đổi; dừng khi đủ |
+| **P0 Intake** | conversation chính | `01-intake.md` | Đọc `kb/INDEX.md` và luật của repo (`AGENTS.md`/`CLAUDE.md`, dùng bản tóm trong INDEX nếu còn khớp), hiểu task, ghi task có đổi dữ liệu không, chọn mức, liệt kê thẻ liên quan, điểm neo, 0–5 câu hỏi nghiên cứu cho phần thẻ chưa có. Báo người dùng một dòng, không dừng |
+| **P1 Recon** | chính (mức nhỏ) hoặc subagent `code-recon` | `02-evidence.md` | Bước 0: `kb_check.py` trên các thẻ liên quan. Dò luồng phần còn thiếu; bắt buộc tìm nơi dùng vùng sẽ đổi (task đổi dữ liệu: mọi chỗ ghi/đọc theo tên bảng, đối tượng tầng DB); dừng khi đủ |
 | **P2 Clarify** | conversation chính | `03-questions.md` (nếu có câu hỏi) | Chỉ hỏi khi bị chặn thật; in đủ trong chat; **⏸ chờ** người dùng. Không có câu nào thì đi tiếp |
 | **P3 Design** | conversation chính | `04-report.md` | Luồng hiện tại (sơ đồ + bảng), phương án theo mức, giải pháp theo file, ảnh hưởng suy từ luồng, giả định, test, "Không làm", giới hạn |
 | **P4a Verify** | script | — | `verify_citations.py` trên 02, 03, 04 |
@@ -179,6 +181,7 @@ Cho một task khá lớn (recon đọc khoảng 25–40 file):
 | Skill, template, 3 subagent, 3 script | Đã làm; script đã test trên dữ liệu mẫu |
 | Vòng self-improvement đầu (2026-12-03): luật từ ~55 learning cho recon, analyst, planner; `verify_citations.py --fix`; tách `retro.md`, `pattern-keys.md` để mỗi lần chạy nạp ít hơn | Đã làm, chưa chạy thật |
 | 3 mức, thẻ luồng, câu hỏi ngắn (2026-12-03) | Đã làm; `kb_check.py` đã test trên repo mẫu. **Chưa chạy thật**: cần đo token và tốc độ ở task thứ hai trên cùng luồng |
+| Luật repo, chỗ ghi/đọc dữ liệu, đối tượng tầng DB, "chưa xác minh" thay vì "không dùng", bảng ảnh hưởng, backfill trong planner (2026-12-04, từ protocol của `teencare-mentor-applicant`) | Đã làm, chưa chạy thật |
 | 6 cải tiến mượn từ agent tương tự ([so sánh](code-analyst-comparison.md)) | Đã áp dụng |
 | `code-planner` | Đã làm |
 | **Chạy thật end-to-end** | **Chưa.** Việc tiếp theo: cài (`scripts/install.sh`) và chạy trên một task lớn thật, đo token, ghi learning |

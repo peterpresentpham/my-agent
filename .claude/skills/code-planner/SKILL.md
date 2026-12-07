@@ -89,7 +89,7 @@ Each phase:
 | Test | Test names and key assertions, with concrete values from the report. Test-first is not required |
 | Kiểm | Command + the output that means it passed. Manual checks if needed, written from an empty environment: account, secrets, URLs and data they need (learning: f452) |
 | Rollback | How to undo the phase after deploy (revert PR, turn off flag, migration down, restore data). For a flag: the behaviour of every new endpoint when it is off, and whether off equals the old behaviour (learning: 71be, 8039) |
-| Xong khi | Concrete done condition |
+| Xong khi | Concrete done condition. State which level it reaches: `implemented` (merged), `verified` (checked on a real environment) or `rolled out` (on for users) |
 
 Step detail level: enough for the implementer to write exactly one reasonable thing, no more.
 - Test step: test name and assertion.
@@ -114,7 +114,7 @@ The `grounding-check` directory sits next to this skill's directory: `../groundi
 2. **Open-ended lines:** scan for "TBD", "phù hợp", "xử lý", "tương tự", "v.v.", and functions or types no phase defines.
 3. **Interfaces match:** names and types used by later phases equal those defined by earlier phases.
 4. **Stands alone:** the system works after each phase; a phase that needs a later one to work correctly is split wrong.
-5. **Rollback:** every phase that changes production data, schema, API or config has a rollback.
+5. **Rollback:** every phase that changes production data, schema, API or config has a rollback. A backfill, data repair or migration that rewrites rows runs a dry run first, records counts before and after, and has a reconciliation query that proves the result; the phase states the target environment explicitly. (user request: repo protocols)
 6. **Proportion:** if code blocks are most of the plan, it is writing the code. Replace bodies with signatures, test names and assertions.
 7. **Relied-on behaviour and rules:** every assumption about libraries, hosts, deploy and writers is cited or has a check step; every rule has an invariant and its test values were worked through it.
 

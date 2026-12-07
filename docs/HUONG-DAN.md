@@ -120,7 +120,8 @@ Mô tả task **có thể mơ hồ**. Có link ticket hay mô tả của PM thì
 ### Các bước
 
 ```
-P0 Intake    đọc bản đồ luồng (.analysis/kb/), hiểu task, chọn mức, báo bạn một dòng
+P0 Intake    đọc bản đồ luồng (.analysis/kb/) và luật của repo (AGENTS.md/CLAUDE.md),
+             hiểu task, chọn mức, báo bạn một dòng
 P1 Recon     dò theo luồng dữ liệu: kích hoạt → xử lý → lưu → hiệu ứng phụ → nơi đọc lại
              luồng đã có thẻ còn mới thì không đọc lại
 P2 Clarify   chỉ khi có điều code không trả lời được mà đổi giải pháp  ← ⏸ DỪNG CHỜ BẠN
@@ -143,6 +144,10 @@ Kết quả      tóm tắt trong conversation + đường dẫn tới báo cáo
 Agent tự chọn mức và báo cho bạn. Dò ra task rủi ro hơn dự kiến thì nó tự nâng mức. Mức bạn đặt thì nó không hạ. Giới hạn số file là quy tắc trong hướng dẫn, không bị khoá bằng code.
 
 Ở mọi mức, có hai phần **không được bỏ**: mọi điều nói về code đều có `file:dòng` đã đọc, và mọi nơi dùng phần sẽ sửa (caller, event, job, nơi đọc dữ liệu, config) đều phải được tìm ra. Nơi nào tìm ra mà chưa mở thì ghi "chưa đọc" trong mục **"Giới hạn của lần phân tích"** của báo cáo.
+
+Task **đổi dữ liệu lưu trữ** (ghi, đổi schema, đổi ý nghĩa dữ liệu) được dò kỹ hơn: agent grep tên bảng/cột thật để tìm mọi chỗ ghi và đọc (kể cả SQL thô, seed, script, job), đánh dấu chỗ ghi đi vòng qua đường chính, và tìm trigger, view, function, RLS, cascade trong migration. Chỗ nào chưa chứng minh được là không còn chạy thì ghi "chưa xác minh", không ghi "không dùng". Ở mức lớn, báo cáo có **bảng ảnh hưởng**: bảng nào, ai ghi, ai đọc, migration, test, rollback.
+
+Repo có `AGENTS.md`/`CLAUDE.md` thì agent đọc ở lần đầu, tóm các luật liên quan tới phân tích vào mục "Luật của repo" trong `kb/INDEX.md`, và chỉ đọc lại khi các file đó đổi. Báo cáo phải đáp ứng các luật này, hoặc nói rõ vì sao không.
 
 Báo cáo `checked` mà muốn chắc hơn: nhắn "chạy reviewer cho báo cáo này", hoặc `/code-analyst lớn <slug>` để đọc thêm phần còn thiếu rồi review.
 
