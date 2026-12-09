@@ -3,6 +3,8 @@
 > Bộ nhớ của code-analyst cho repo này. Mỗi task xong sẽ thêm hoặc cập nhật thẻ trong `flows/`.
 > Thẻ chỉ là gợi ý đã từng đúng: trước khi dùng, chạy `kb_check.py` (skill `code-recon`) để biết thẻ còn mới hay không.
 
+Bức tranh chung (lớp, dữ liệu chính, pattern): `architecture.md`.
+
 ## Luồng
 
 | Luồng | Thẻ | Từ khoá | File chính |

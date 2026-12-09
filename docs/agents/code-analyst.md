@@ -26,6 +26,7 @@
 | Context đầy, chất lượng tụt | Nên giữ context dưới khoảng 50% | Mỗi pha ghi ra file; việc đọc nặng giao cho subagent, chỉ nhận về tóm tắt ≤ 40 dòng |
 | Mỗi lần học lại repo từ đầu | Bộ nhớ repo cải thiện định vị code (Repository Memory) | **Thẻ luồng** trong `.analysis/kb/`, ghi tự động sau mỗi task. Script `kb_check.py` dùng đoạn trích để biết thẻ còn đúng không (mục 4) |
 | Sót chỗ ghi dữ liệu hoặc đối tượng tầng DB | Task đổi dữ liệu mà chỉ tìm theo tên hàm thì sót SQL thô, seed, script admin, trigger, view, cascade (rút từ protocol của repo `teencare-mentor-applicant`) | Khi task **đổi dữ liệu lưu trữ**: grep tên bảng/cột thật, liệt kê mọi chỗ ghi và đọc, đánh dấu chỗ ghi vòng qua đường chính; tìm trigger, view, function, RLS, cascade trong migration. Không kết luận "không dùng" khi chưa có bằng chứng không đăng ký, mà ghi "chưa xác minh". Mức lớn: **bảng ảnh hưởng** trong báo cáo, reviewer tự grep để đối chiếu |
+| Thiếu hiểu biết chung về repo (lớp, dữ liệu chính, pattern) nên tìm sai chỗ | Biết cấu trúc repo giúp định vị code (RepoUnderstander, LocAgent). Nhưng tóm tắt toàn repo do LLM tự sinh không giúp mà còn tăng chi phí khoảng 20% (Evaluating AGENTS.md, 2026) | **Thẻ kiến trúc** `kb/architecture.md`, tích luỹ dần từ những gì task đã đọc, có trích dẫn, ≤ ~60 dòng, `kb_check.py` kiểm như thẻ luồng. Bảng "pattern → chỗ phải tìm" trong recon. Mặc định bật, tắt bằng `--no-arch` |
 | Không theo luật riêng của repo | Mỗi repo có thể có `AGENTS.md`/`CLAUDE.md` đặt yêu cầu riêng (ví dụ bắt buộc bảng ảnh hưởng) | P0 đọc luật của repo, tóm vào mục "Luật của repo" trong `kb/INDEX.md` để task sau không đọc lại; báo cáo phải đáp ứng hoặc nói lý do |
 | Đọc quá nhiều, chạy lâu cả với task nhỏ | Quan sát khi dùng thật | **3 mức** nhỏ / vừa / lớn với ngân sách đọc; dừng khi đủ để chọn chỗ sửa và biết ảnh hưởng, không phải khi đã quét hết |
 
@@ -66,13 +67,13 @@ Mọi output nằm trong repo đang phân tích, ở `.analysis/<slug>/`. Luồn
 
 | Pha | Ai làm | Output | Điểm chính |
 |---|---|---|---|
-| **P0 Intake** | conversation chính | `01-intake.md` | Đọc `kb/INDEX.md` và luật của repo (`AGENTS.md`/`CLAUDE.md`, dùng bản tóm trong INDEX nếu còn khớp), hiểu task, ghi task có đổi dữ liệu không, chọn mức, liệt kê thẻ liên quan, điểm neo, 0–5 câu hỏi nghiên cứu cho phần thẻ chưa có. Báo người dùng một dòng, không dừng |
+| **P0 Intake** | conversation chính | `01-intake.md` | Đọc `kb/INDEX.md` và luật của repo (`AGENTS.md`/`CLAUDE.md`, dùng bản tóm trong INDEX nếu còn khớp), đọc thẻ kiến trúc (trừ khi `--no-arch`), hiểu task, ghi task có đổi dữ liệu không, chọn mức, liệt kê thẻ liên quan, điểm neo, 0–5 câu hỏi nghiên cứu cho phần thẻ chưa có. Báo người dùng một dòng, không dừng |
 | **P1 Recon** | chính (mức nhỏ) hoặc subagent `code-recon` | `02-evidence.md` | Bước 0: `kb_check.py` trên các thẻ liên quan. Dò luồng phần còn thiếu; bắt buộc tìm nơi dùng vùng sẽ đổi (task đổi dữ liệu: mọi chỗ ghi/đọc theo tên bảng, đối tượng tầng DB); dừng khi đủ |
 | **P2 Clarify** | conversation chính | `03-questions.md` (nếu có câu hỏi) | Chỉ hỏi khi bị chặn thật; in đủ trong chat; **⏸ chờ** người dùng. Không có câu nào thì đi tiếp |
 | **P3 Design** | conversation chính | `04-report.md` | Luồng hiện tại (sơ đồ + bảng), phương án theo mức, giải pháp theo file, ảnh hưởng suy từ luồng, giả định, test, "Không làm", giới hạn |
 | **P4a Verify** | script | — | `verify_citations.py` trên 02, 03, 04 |
 | **P4b Verify** | tự soát (nhỏ, vừa) hoặc subagent `analysis-reviewer` (lớn) | — | Tự soát: `status: checked`. Reviewer: `blocker` thì sửa (tối đa 2 vòng), qua thì `status: reviewed` |
-| **P5 Lưu kb** | conversation chính + script | `kb/flows/*.md`, `kb/INDEX.md` | Ghi hoặc cập nhật thẻ từ phần "Luồng" của sổ bằng chứng; `kb_check.py --fix --touch` |
+| **P5 Lưu kb** | conversation chính + script | `kb/flows/*.md`, `kb/architecture.md`, `kb/INDEX.md` | Ghi hoặc cập nhật thẻ từ phần "Luồng" của sổ bằng chứng; thêm vào thẻ kiến trúc điều đã đọc giúp tìm code lần sau; `kb_check.py --fix --touch` |
 | **Retro** | conversation chính | learning, sửa thẻ | Người dùng gọi sau khi task đã code xong; so báo cáo và kế hoạch với diff thật |
 
 **Ba mức** (agent tự chọn, người dùng ép được, chỉ được nâng không được hạ):

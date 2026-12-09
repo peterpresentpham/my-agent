@@ -1,7 +1,7 @@
 ---
 name: code-analyst
 description: Analyze a codebase for a task or feature whose description may be vague. Trace the data flow with file:line evidence, reuse flow cards saved by earlier tasks so each analysis gets faster, ask the user only what the code cannot answer and what changes the solution, then write a report of the current flow and a solution grounded in the existing code. Use when the user wants to understand the current code, wants a direction for a task before coding, or says "phân tích", "review thực trạng", "đề xuất giải pháp", "analyze this codebase for task X". Depth scales with the task ("/code-analyst nhỏ|vừa|lớn <task>"). Also use for a retro after the task is done ("/code-analyst retro <slug>").
-argument-hint: "[nhỏ|vừa|lớn] <task description> | continue <slug> | lớn <slug> | retro <slug> [base..head]"
+argument-hint: "[nhỏ|vừa|lớn] [--no-arch] <task description> | continue <slug> | lớn <slug> | retro <slug> [base..head]"
 ---
 
 # code-analyst
@@ -24,7 +24,7 @@ Input: `$ARGUMENTS`
 - `continue <slug>`: read `.analysis/<slug>/` and resume the unfinished phase: missing files, empty `**Trả lời:**` slots in `03-questions.md`, a `04-report.md` still `draft`, or flow cards not yet saved (the slug is missing from the cards' `tasks:`). Old analyses with `mode: lite` or `mode: quick` count as level `small`, `mode: full` as `large`.
 - `lớn <slug>` / `large <slug>` / `full <slug>`, when `.analysis/<slug>/` exists: **upgrade** it to `large` (see "Upgrade").
 - `retro <slug> [base..head]`: read `retro.md` (next to this file) and follow it.
-- Anything else is a new task, starting at P0. A leading `nhỏ`/`small`/`lite`, `vừa`/`medium` or `lớn`/`large`/`full` sets the level; "tiết kiệm token" means `small`.
+- Anything else is a new task, starting at P0. A leading `nhỏ`/`small`/`lite`, `vừa`/`medium` or `lớn`/`large`/`full` sets the level; "tiết kiệm token" means `small`. `--no-arch` (or "không dùng kiến trúc") turns off the architecture card for this task: do not read it, pass it to recon, or update it.
 
 ## Levels
 
@@ -38,7 +38,7 @@ Pick the level yourself unless the user set it. If recon shows the task is riski
 
 ## Working directory
 
-All output goes to `<repo root>/.analysis/<slug>/`. `slug` = ticket id if any + 2–4 short English words, lowercase, hyphenated, e.g. `shop-123-coupon`. The shared memory is `<repo root>/.analysis/kb/` (`INDEX.md` + `flows/*.md`).
+All output goes to `<repo root>/.analysis/<slug>/`. `slug` = ticket id if any + 2–4 short English words, lowercase, hyphenated, e.g. `shop-123-coupon`. The shared memory is `<repo root>/.analysis/kb/` (`INDEX.md`, `architecture.md`, `flows/*.md`).
 
 The first time you create `.analysis/` in a repo, check that repo's `.gitignore`. If `.analysis/` is not ignored, **ask** the user whether to add it; never edit it on your own.
 
@@ -47,15 +47,16 @@ Script paths: `<skills>` below is the directory that contains this skill's direc
 ## P0 Intake → `01-intake.md`
 
 1. If `.analysis/kb/INDEX.md` exists, read it and note the cards that match the task. (A legacy `.analysis/REPO_MAP.md` may be read as hints; it is not evidence.)
-2. **Repo rules.** If the INDEX has a "Luật của repo" section whose `Nguồn:` commits still equal each file's last commit (`git log -1 --format=%h -- <file>`), use it. Otherwise read the target repo's `AGENTS.md` / `CLAUDE.md` (root, and the folder of the task's code if it has one) and, only for the parts that touch this kind of task, the documents they make mandatory. Write the rules that bind the analysis (required reading, required report content such as an impact matrix, forbidden actions) into `01-intake.md`; P5 copies them into the INDEX. The report must satisfy them or say why not. Rules about committing, deploying or running things do not apply to a read-only analysis. (user request: repo protocols)
-3. Write `01-intake.md` per `templates/01-intake.md`, short: the task as you understand it, type (`feature` | `bug` | `refactor` | `status`), whether it **changes persisted data** (writes, schema, meaning or ownership of stored data), level and why, matching cards, repo rules, anchors, and research questions **only** for what the cards do not cover (0–5, about the current state only, never about how to build it).
-4. Print one line: level, why, and your understanding of the task in one sentence. Do not wait.
-5. No card and no anchor after a few file-name searches: ask the user where the code lives (one open question, skill `clarify-questions`) and **⏸ wait**.
+2. **Architecture card** (default on; skip with `--no-arch`). If `.analysis/kb/architecture.md` exists, run `kb_check.py --fix` on it and read it. Use only entries that are `fresh`, or untouched by the printed diff. Note the entries that bear on this task (layers to follow, patterns whose side effects to check). (user request: architecture knowledge)
+3. **Repo rules.** If the INDEX has a "Luật của repo" section whose `Nguồn:` commits still equal each file's last commit (`git log -1 --format=%h -- <file>`), use it. Otherwise read the target repo's `AGENTS.md` / `CLAUDE.md` (root, and the folder of the task's code if it has one) and, only for the parts that touch this kind of task, the documents they make mandatory. Write the rules that bind the analysis (required reading, required report content such as an impact matrix, forbidden actions) into `01-intake.md`; P5 copies them into the INDEX. The report must satisfy them or say why not. Rules about committing, deploying or running things do not apply to a read-only analysis. (user request: repo protocols)
+4. Write `01-intake.md` per `templates/01-intake.md`, short: the task as you understand it, type (`feature` | `bug` | `refactor` | `status`), whether it **changes persisted data** (writes, schema, meaning or ownership of stored data), level and why, matching cards, the architecture entries that bear on the task, repo rules, anchors, and research questions **only** for what the cards do not cover (0–5, about the current state only, never about how to build it).
+5. Print one line: level, why, and your understanding of the task in one sentence. Do not wait.
+6. No card and no anchor after a few file-name searches: ask the user where the code lives (one open question, skill `clarify-questions`) and **⏸ wait**.
 
 ## P1 Recon → `02-evidence.md`
 
 - **`small`:** follow skill `code-recon` yourself (read `<skills>/code-recon/SKILL.md` if it is not loaded), with its `small` budget, and write the ledger with template `<skills>/code-recon/templates/02-evidence.md`.
-- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards, whether the task changes persisted data, and the repo rules that concern recon. When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
+- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards, whether the task changes persisted data, the repo rules that concern recon, and the architecture entries that bear on the task (copy those lines; never the whole card). When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
 
 You get a summary back. Do not re-read what recon read; open a file only to check a claim the solution depends on.
 
@@ -96,8 +97,9 @@ python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> 
 1. For each flow in the ledger's "Luồng": update its card in `.analysis/kb/flows/` if one exists, else create one per `templates/kb-flow.md` (file name: the flow in 2–4 English words, kebab-case). Copy steps from E# entries with their `Nguồn:` and `Trích:` (one to three characteristic lines). Add steps, side effects, readers and branches newly found; fix or remove what this task proved wrong; add the slug to `tasks:`.
 2. Cards hold only **facts about how the code runs**, read in this task or kept from a still-valid card. Never the solution, the task's decisions or assumptions. What was not read goes to "Chưa dò"; traps found go to "Chỗ hay nhầm".
 3. Update `.analysis/kb/INDEX.md` (create it from `templates/kb-INDEX.md`): one row per card with keywords someone would search for next time. Add repo-wide conventions you confirmed. If P0 read the repo rules from their files, write them to "Luật của repo" with `Nguồn:` set to each file's last commit.
-4. Run `python3 <skills>/code-recon/scripts/kb_check.py --root <repo root> --fix --touch <cards you wrote>`. Every card must end `fresh` or touched; fix any stale quote.
-5. Tell the user in one line which cards were created or updated.
+4. **Architecture card** (skip with `--no-arch`): add only what this task read and that helps find code next time: a layer or module and its role, a main data entity, a pattern and where it lives, a convention. Each entry cites `Nguồn:`/`Trích:` like a flow card. Create it from `templates/kb-architecture.md` if missing. Keep it at about 60 lines: merge or drop low-value entries rather than grow it. Flow details stay in the flow cards.
+5. Run `python3 <skills>/code-recon/scripts/kb_check.py --root <repo root> --fix --touch <cards you wrote>`. Every card must end `fresh` or touched; fix any stale quote.
+6. Tell the user in one line which cards were created or updated.
 
 ## Finish
 

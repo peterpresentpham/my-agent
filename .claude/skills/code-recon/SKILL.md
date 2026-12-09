@@ -11,7 +11,7 @@ You find and read the code relevant to one task, and record **only what you actu
 
 ## Input and role
 
-You receive: the task goal in one line, the task type, the **level** (`small` | `medium` | `large`), whether the task changes persisted data, repo rules that concern recon, research questions (R1, R2…) if any, anchors, and the kb path (`.analysis/kb/`) if it exists. Your job is to **describe how the system runs today**, not to propose solutions.
+You receive: the task goal in one line, the task type, the **level** (`small` | `medium` | `large`), whether the task changes persisted data, repo rules that concern recon, architecture entries that bear on the task (from `.analysis/kb/architecture.md`; leads to check, like a card), research questions (R1, R2…) if any, anchors, and the kb path (`.analysis/kb/`) if it exists. Your job is to **describe how the system runs today**, not to propose solutions.
 - The task goal only tells you which flows are relevant and when to stop.
 - Do not look only for what supports one direction. Constraints, shared code and indirect paths must be recorded all the more.
 
@@ -57,6 +57,18 @@ The card's "Chỗ hay nhầm" and "Chưa dò" sections are leads: check them whe
    - **Switches:** for every env var, flag or setting that turns part of the flow off or redirects it, grep its readers across the whole repo, and list the paths it does **not** stop (other writers, workers, ops or staff-triggered jobs). Before stating that the repo has or lacks flags, grep the config loader and `process.env` (or equivalent). (learning: 3a62, 5539, 76ae, e851, 20fd, 39ef, 86ab)
    - **Shared external resources:** when the flow writes to something other systems also touch (calendar, mailbox, queue, shared database), check sibling repos in the parent directory for the same resource IDs, env names or a branch with the same name, and record them. Check whether IDs of external resources are stored in the database and reused on update or delete. (learning: 55c4, e05c, de6f)
    - **External calls:** what happens when the service is unconfigured, failing or slow: fallback, timeout, silent success. (learning: 4ae3)
+   - **Patterns:** when the code (or an architecture entry) shows one of these patterns, its side effects live elsewhere; grep there:
+     | Pattern | Where else to look |
+     |---|---|
+     | Outbox / domain events / message queue | Every consumer, worker and subscriber of the event or topic name |
+     | Repository or data-access layer | Every service that calls the repository method, not only the one on the flow |
+     | DB trigger, view, materialized view | Migrations and schema files for the table name; refresh jobs |
+     | Cache (cache-aside, memoize, CDN) | Every place that reads, writes or invalidates the same key |
+     | Scheduled job / cron | Job registration and the queries it runs on the same table |
+     | Webhook / external sync | Retry and reconciliation code; what the external side stores |
+     | Soft delete / status column | Every query that filters on it; reports and exports |
+     | Feature flag / config | Every reader of the flag name (see Switches) |
+     (user request: architecture knowledge)
    - **Persisted data** (only when the task changes it): grep the **physical** table and column names (raw SQL, query builders, migrations, seeds, imports/backfills, scripts, admin tools, jobs, reports), not only the model or repository symbols, and list every writer and reader. Mark writers that skip the main write path's validation, audit or side effects. In migrations and schema files, grep the table for triggers, views, database functions, policies (RLS), `ON DELETE CASCADE`/`ON UPDATE`, generated columns and scheduled database jobs. A schema known only from migrations is `suy ra`, not the live database. (user request: repo protocols)
    - **Reachability:** never write that a route, job or function is unused because the UI does not call it. "Unused" needs evidence it is not registered (route table, job/worker registration, config, flags); otherwise mark it `chưa xác minh`. (user request: repo protocols)
    - **Permissions and filters:** for a permission helper, list every branch and who can read what through each. For a filter on a column, check NULL values and every writer of that column. (learning: 1b5f, 0477, 8315, 12b3)

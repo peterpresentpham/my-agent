@@ -6,6 +6,7 @@ Personal repo of agents and skills shared across all projects. Overall design: `
 
 - `.claude/skills/<name>/SKILL.md`: skills (Agent Skills format). This is where the *how* lives.
 - `.claude/agents/<name>.md`: Claude Code subagents. Keep them thin: tools + model + skills.
+- `.claude/hooks/`: Claude Code hooks, installed by hand (see `docs/HUONG-DAN.md`, section 7). `read-watch.py` only observes file reads and warns the user; it never blocks or adds context.
 - `.learnings/<agent>/`: raw learnings written by conversations, one file per learning.
 - `evals/<agent>/`: eval cases.
 - `scripts/install.sh [<name>...]`: symlinks all or selected skills and agents (plus dependencies) into the user's Claude Code config dir.

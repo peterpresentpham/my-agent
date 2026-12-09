@@ -110,6 +110,7 @@ Lưu ý: mở Claude Code *ngay trong thư mục `my-agent`* thì vẫn thấy c
 /code-analyst <mô tả task>              # task mới, agent tự chọn mức
 /code-analyst nhỏ <mô tả task>          # ép mức nhỏ (lite, "tiết kiệm token" cũng là mức nhỏ)
 /code-analyst lớn <mô tả task>          # ép mức lớn, có reviewer độc lập
+/code-analyst --no-arch <mô tả task>    # không đọc, không cập nhật thẻ kiến trúc lần này
 /code-analyst lớn <slug>                # nâng một phân tích đã có lên mức lớn
 /code-analyst continue <slug>           # làm tiếp task đang dở (kể cả ở conversation khác)
 /code-analyst retro <slug> [base..head] # sau khi task đã code xong, để agent tự học
@@ -155,6 +156,8 @@ Báo cáo `checked` mà muốn chắc hơn: nhắn "chạy reviewer cho báo cá
 
 Mỗi task xong, agent ghi lại các luồng nó đã đọc vào `.analysis/kb/flows/`, mỗi luồng một **thẻ**: kích hoạt, các bước, chỗ lưu dữ liệu, hiệu ứng phụ, nơi đọc lại, nhánh và cấu hình, chỗ hay nhầm. Mỗi mục có `file:dòng` và một đoạn trích code. `kb/INDEX.md` là mục lục, mỗi luồng một dòng kèm từ khoá.
 
+Ngoài thẻ luồng còn có **thẻ kiến trúc** `kb/architecture.md`: các lớp và module, dữ liệu chính, pattern repo đang dùng (outbox, repository, cache…) và nơi đặt, quy ước. Thẻ chỉ được thêm những gì task đã đọc thật, có trích dẫn, và giữ ngắn khoảng 60 dòng. Mỗi lần phân tích, agent đọc thẻ này trước (mặc định bật) để biết nên đi theo lớp nào, và pattern nào kéo theo hiệu ứng phụ ở chỗ khác. Không muốn dùng thì thêm `--no-arch`: tốn ít hơn khoảng 1–2k token, nhưng mất phần gợi ý này.
+
 Task sau đọc mục lục, lấy các thẻ liên quan, rồi chạy script `kb_check.py` để biết thẻ còn đúng không:
 
 | Script báo | Agent làm gì |
@@ -192,6 +195,7 @@ Trong **repo đang phân tích**, không phải trong `my-agent`:
 <repo>/.analysis/
 ├── kb/                      # bản đồ luồng, dùng lại giữa các task
 │   ├── INDEX.md             # mục lục: luồng, thẻ, từ khoá, file chính
+│   ├── architecture.md      # thẻ kiến trúc: lớp, dữ liệu chính, pattern, quy ước (≤ ~60 dòng)
 │   └── flows/<luồng>.md     # thẻ luồng, có file:dòng + trích, gắn commit đã kiểm
 ├── .learnings/              # learning về riêng repo này
 └── <slug>/                  # mỗi task một thư mục, ví dụ shop-123-coupon
@@ -355,7 +359,58 @@ python3 .claude/skills/self-improvement/scripts/learnings.py list  --agent code-
 
 Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thường dưới vài MB.
 
-## 7. Riêng tư và an toàn
+## 7. Theo dõi cách đọc file (hook read-watch)
+
+`read-watch` là một hook của Claude Code. Nó **chỉ theo dõi và báo cho bạn**, không chặn, không sửa lệnh và không thêm gì vào context của agent. Sửa hay tối ưu thế nào là do bạn quyết định.
+
+### Nó làm gì
+
+1. **Ghi lại:** mỗi lần một agent (conversation chính hoặc subagent) đọc nguyên một file từ 2k ký tự trở lên, bằng `Read` không có `offset/limit` hoặc `cat <file>` in ra màn hình, hook ghi một dòng gồm: agent nào (`agent_id`), file nào, số dòng, số ký tự, vân tay (thời điểm sửa và kích thước file). Không ghi nội dung file, không ghi nội dung lệnh. Khi conversation compact, hook ghi thêm một dấu mốc.
+2. **Kiểm tra:** cuối mỗi lượt trả lời của conversation chính, hook đối chiếu các lần đọc trong session với 4 quy tắc:
+
+| Quy tắc | Khi nào báo | Gợi ý |
+|---|---|---|
+| `fanout` | Từ 3 agent trở lên cùng đọc nguyên một file từ 10k ký tự | Mỗi agent chỉ cần một phần? Đưa phần đó vào prompt, hoặc tách file |
+| `reread` | Một agent đọc lại nguyên một file không đổi, không có compact xen giữa | Lần đọc sau gần như chắc chắn thừa |
+| `big` | Một lần đọc từ 40k ký tự | File có nên tách, hoặc đọc theo đoạn không |
+| `heavy` | Một agent đọc tổng cộng từ 150k ký tự | Agent đang lan man hoặc thiếu chỉ dẫn |
+
+3. **Báo:** có phát hiện mới thì bạn thấy vài dòng `read-watch: ...` dưới câu trả lời. Agent không thấy những dòng này. Mỗi phát hiện chỉ báo một lần trong một session.
+
+Xem tổng hợp nhiều ngày:
+
+```bash
+python3 scripts/read_watch_report.py            # 7 ngày gần nhất, cả hai tài khoản
+python3 scripts/read_watch_report.py --days 30
+python3 scripts/read_watch_report.py --session <session_id>
+```
+
+### Dữ liệu nằm ở đâu
+
+```
+<config>/read-watch/
+  sessions/<session_id>.jsonl   # các lần đọc của một conversation
+  notified/<session_id>.json    # phát hiện đã báo
+```
+
+File cũ hơn 30 ngày tự bị xoá (kiểm tra tối đa một lần mỗi ngày). Một session ghi tối đa 512KB rồi dừng.
+
+### Cài
+
+Hook chưa nằm trong `scripts/install.sh`; cài tay trong `<config>/settings.json` của từng tài khoản, ghi rõ đường dẫn lưu dữ liệu của tài khoản đó:
+
+```json
+"hooks": {
+  "PreToolUse": [{"matcher": "Read|Bash", "hooks": [{"type": "command",
+    "command": "READ_WATCH_DIR=\"$HOME/.claude-personal/read-watch\" python3 \"$HOME/.claude-personal/hooks/read-watch.py\""}]}],
+  "PreCompact": [{"hooks": [{"type": "command", "command": "<giống trên>"}]}],
+  "Stop":       [{"hooks": [{"type": "command", "command": "<giống trên>"}]}]
+}
+```
+
+`<config>/hooks/read-watch.py` là symlink tới `.claude/hooks/read-watch.py` trong repo. Ngưỡng chỉnh bằng biến môi trường ghi trước `python3` (xem đầu file hook). Thêm `READ_WATCH_NOTIFY=macos` để hiện cả thông báo của macOS. Test: `python3 scripts/test_read_watch.py`.
+
+## 8. Riêng tư và an toàn
 
 - **Repo `my-agent` trên GitHub nên để private**, vì `.learnings/` có thể chứa mô tả về các repo bạn làm.
 - Skill dặn agent **không chép code nguyên văn, secret hay tên hệ thống nội bộ của công ty** vào learning của `my-agent`. Script tự che các chuỗi trông giống token hay key, nhưng nên thỉnh thoảng xem lại `.learnings/` trước khi commit.
@@ -363,7 +418,7 @@ Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thư�
 - `code-recon` chỉ được ghi file vào `.analysis/<slug>/` (với thẻ luồng, chỉ được để script sửa số dòng). `analysis-reviewer` và `plan-reviewer` không được sửa file nào.
 - Máy mới: clone `my-agent` rồi chạy `scripts/install.sh` (tất cả) hoặc `scripts/install.sh <tên>` (cài riêng) là đủ. Thiếu `.learnings/` thì agent vẫn chạy bình thường; nó chỉ cần cho việc cải tiến.
 
-## 8. Xử lý sự cố
+## 9. Xử lý sự cố
 
 | Hiện tượng | Cách xử lý |
 |---|---|
@@ -378,7 +433,7 @@ Dung lượng rất nhỏ: mỗi learning khoảng 0,5–2 KB, một năm thư�
 | Thẻ luồng nói sai về code | Bảo agent sửa thẻ và ghi learning `locate.stale-kb`. Thẻ hỏng nặng thì xoá file thẻ và dòng của nó trong `INDEX.md`; lần sau agent dò lại. |
 | Muốn kiểm trích dẫn bằng tay | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/04-report.md`. Thêm `--fix` để script tự sửa số dòng bị lệch và tên file thiếu đường dẫn (đừng dùng `--fix` cho `03-questions.md`, file có câu trả lời của bạn). |
 
-## 9. Cấu trúc repo
+## 10. Cấu trúc repo
 
 ```
 my-agent/
@@ -393,7 +448,9 @@ my-agent/
 │                             #           translation-reviewer
 ├── .learnings/               # learning về cách làm của agent (tự tạo khi có learning đầu tiên)
 ├── external/                 # repo của người khác clone về để đọc, thử (git bỏ qua)
+│   └── hooks/                # hook: read-watch (theo dõi cách đọc file)
 └── scripts/
     ├── install.sh            # cài / gỡ, tất cả hoặc từng mục
-    └── deps.txt              # mục nào cần mục nào
+    ├── deps.txt              # mục nào cần mục nào
+    └── read_watch_report.py  # báo cáo của read-watch
 ```

@@ -23,6 +23,9 @@ repo_commit: <git rev-parse --short HEAD>
 ## Thẻ kb liên quan
 - `flows/<thẻ>.md`: <luồng>  <!-- Không có thì ghi "Chưa có". -->
 
+## Kiến trúc liên quan
+- <mục trong kb/architecture.md liên quan task: lớp cần đi theo, pattern cần kiểm hiệu ứng phụ>  <!-- Chưa có thẻ, hoặc chạy với --no-arch, thì ghi "Không dùng". -->
+
 ## Luật của repo áp dụng cho task
 - <luật>: `<AGENTS.md hoặc tài liệu>`  <!-- Không có thì ghi "Không có". -->
 

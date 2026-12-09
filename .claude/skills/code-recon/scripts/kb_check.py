@@ -4,7 +4,8 @@
 Usage:
     kb_check.py --root <repo root> [--kb <kb dir>] [--fix] [--touch] [--json] [CARD.md ...]
 
-For each card (default: every card in <kb>/flows/) it reports one status:
+For each card (default: <kb>/architecture.md if present, plus every card in <kb>/flows/) it
+reports one status:
   fresh    none of the card's files changed since `verified_at`; every quote matches.
            Trust the card without re-reading.
   changed  some files changed, but every quote is still found (maybe on other lines).
@@ -182,13 +183,17 @@ def main(argv=None):
         print("not a git repository: %s" % root, file=sys.stderr)
         return 2
     kb = args.kb or os.path.join(root, ".analysis", "kb")
-    cards = args.cards
+    cards = list(args.cards)
     if not cards:
         fdir = os.path.join(kb, "flows")
-        if not os.path.isdir(fdir):
-            print("no flow cards: %s does not exist" % fdir)
+        arch = os.path.join(kb, "architecture.md")
+        if os.path.isfile(arch):
+            cards.append(arch)
+        if os.path.isdir(fdir):
+            cards += sorted(os.path.join(fdir, f) for f in os.listdir(fdir) if f.endswith(".md"))
+        if not cards:
+            print("no cards in %s" % kb)
             return 0
-        cards = sorted(os.path.join(fdir, f) for f in os.listdir(fdir) if f.endswith(".md"))
     missing = [c for c in cards if not os.path.isfile(c)]
     for c in missing:
         print("skipped (no such file): %s" % c, file=sys.stderr)
