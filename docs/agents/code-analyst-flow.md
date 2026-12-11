@@ -1,6 +1,6 @@
 # Luồng hoạt động của code-analyst và code-planner
 
-> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-12-03 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../HUONG-DAN.md)
+> **Mục đích:** chuyện gì thực sự xảy ra khi bạn gõ `/code-analyst` hay `/code-planner`: ai làm gì, chạy ở đâu, file nào được tạo, chỗ nào AI phán đoán, chỗ nào code chạy chắc chắn. · **Cập nhật:** 2026-12-03 · **Liên quan:** [thiết kế code-analyst](code-analyst.md), [thiết kế code-planner](code-planner.md), [hướng dẫn](../GUIDE.md)
 
 Sơ đồ viết bằng [Mermaid](https://github.com/mermaid-js/mermaid). GitHub và VS Code tự vẽ thành hình (VS Code cần extension xem trước Markdown có hỗ trợ Mermaid).
 

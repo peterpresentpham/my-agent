@@ -6,10 +6,12 @@
 
 | Tài liệu | Dành cho | Nội dung |
 |---|---|---|
-| [HUONG-DAN.md](HUONG-DAN.md) | Người dùng | Cài đặt, cách gọi từng agent, kết quả nằm đâu, self-improvement, xử lý sự cố |
+| [GUIDE.md](GUIDE.md) | Người dùng | Cài đặt, cách gọi từng agent, kết quả nằm đâu, self-improvement, xử lý sự cố |
 | [agents/code-analyst.md](agents/code-analyst.md) | Người sửa agent | Thiết kế `code-analyst`: bài toán, cơ chế chặn lỗi, các pha, 3 mức, thẻ luồng, self-improvement, eval, chi phí |
 | [agents/code-planner.md](agents/code-planner.md) | Người sửa agent | Thiết kế `code-planner`: luật chia pha, nội dung kế hoạch, kiểm tra |
 | [agents/translate-vi.md](agents/translate-vi.md) | Người sửa agent | Thiết kế `translate-vi`: lỗi cần chặn, sổ tay dịch, bảng xưng hô, kiểm bằng script, biên tập |
+| [agents/flow-analyst.md](agents/flow-analyst.md) | Người sửa agent | Thiết kế `flow-analyst`, cơ chế giữ chất lượng, muốn đổi gì thì sửa file nào |
+| [plans/flow-analyst.md](plans/flow-analyst.md) | Người sửa agent | Kế hoạch xây `flow-analyst` |
 | [agents/code-analyst-flow.md](agents/code-analyst-flow.md) | Người dùng muốn hiểu sâu | Chuyện gì thực sự xảy ra khi chạy, có sơ đồ Mermaid |
 | [agents/code-analyst-comparison.md](agents/code-analyst-comparison.md) | Người sửa agent | So sánh với feature-dev, HumanLayer, Spec Kit, superpowers; các ý đã mượn |
 | [external-skills.md](external-skills.md) | Tham khảo | Skill, agent, công cụ của người khác đã xem và quyết định |

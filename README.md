@@ -2,7 +2,7 @@
 
 Personal agents and skills for Claude Code, shared across every repo and conversation.
 
-Full user guide (Vietnamese): [docs/HUONG-DAN.md](docs/HUONG-DAN.md).
+Full user guide: [docs/GUIDE.md](docs/GUIDE.md).
 
 ## Install
 
@@ -81,6 +81,16 @@ Translates English fiction (a short story or a whole book) into natural Vietname
 ```
 
 Output goes to `translations/<slug>/` in the current folder; the final text is `translation.vi.md`.
+
+### flow-analyst
+
+Explains how one flow runs today, from an entry point (route, CLI command, job, consumer, webhook), following the data hop by hop. Every interaction names its mechanism (sync API, webhook, queue, table used as a queue, cron, DB connection through pool or pooler…) instead of "A calls B", with `file:line` evidence, Mermaid diagrams, failure behaviour, external dependencies and a check of the repo's docs. An independent reviewer checks each new document. Output: `.analysis/traces/<slug>.md`. Design: [docs/agents/flow-analyst.md](docs/agents/flow-analyst.md).
+
+```
+/flow-analyst <entry point or question>
+/flow-analyst <slug>
+/flow-analyst review <slug>
+```
 
 ### self-improvement
 

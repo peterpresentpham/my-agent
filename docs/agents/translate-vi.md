@@ -1,6 +1,6 @@
 # Thiết kế translate-vi
 
-> **Mục đích:** vì sao `translate-vi` được thiết kế như hiện tại. Chi tiết hành vi nằm trong `.claude/skills/translate-vi/SKILL.md`; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-12-02 · **Liên quan:** [hướng dẫn sử dụng](../HUONG-DAN.md), [skill bên ngoài đã xem](../external-skills.md)
+> **Mục đích:** vì sao `translate-vi` được thiết kế như hiện tại. Chi tiết hành vi nằm trong `.claude/skills/translate-vi/SKILL.md`; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-12-02 · **Liên quan:** [hướng dẫn sử dụng](../GUIDE.md), [skill bên ngoài đã xem](../external-skills.md)
 
 ## 1. Bài toán
 
