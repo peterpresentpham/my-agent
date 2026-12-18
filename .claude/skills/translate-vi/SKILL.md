@@ -95,7 +95,7 @@ Long works: after every ~5 segments, or at the end of a conversation, tell the u
 
 **P3a: script.** `tv.py check` on the whole project: 0 errors.
 
-**P3b: independent reviewer.** Delegate to the `translation-reviewer` subagent with the project directory and the segment ids. For a short story send all segments in one call; for a long work, one call per ~3 segments (about 7,500 source words). Save its output to `reviews/NNN.md` (first segment id of the batch).
+**P3b: independent reviewer.** Delegate to the `translation-reviewer` subagent with the project directory and the segment ids. For a short story send all segments in one call; for a long work, one call per ~3 segments (about 7,500 source words). Save its output to `reviews/NNN.md` (first segment id of the batch). No subagents in this tool: review it yourself, reading the Vietnamese alone first, and tell the user there was no independent review.
 - Apply every finding you agree with; for findings you reject, add one line in the review file saying why.
 - `blocker` findings: fix and send **only the changed blocks** (with `tv.py show` references) back for a second round. At most 2 rounds.
 - Log a learning for every finding you agree with that reveals a pattern (see Self-improvement).

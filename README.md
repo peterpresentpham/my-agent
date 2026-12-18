@@ -1,6 +1,6 @@
 # my-agent
 
-Personal skills and agents for Claude Code: install once, use them in every repo and every session.
+[Agent Skills](https://agentskills.io) and subagents for Claude Code: codebase analysis, code flow tracing, implementation planning, Mermaid diagrams and English-to-Vietnamese translation. Install once, use them in every repo and every session.
 
 | Command | Use it when |
 |---|---|
@@ -17,13 +17,15 @@ The skills talk to you and write their results in Vietnamese.
 ## Install
 
 ```bash
-git clone git@github-personal:peterpresentpham/my-agent.git
+git clone https://github.com/peterpresentpham/my-agent.git
 cd my-agent
 scripts/install.sh               # everything
 scripts/install.sh flow-analyst  # or only the skills you need
 ```
 
 Then open a new Claude Code session. The script also installs whatever a skill depends on. It only creates symlinks, so edits in this repo reach every new session. To uninstall or see other options, run `scripts/install.sh --help`.
+
+**Other tools:** the skills use the open `SKILL.md` format, so tools that support Agent Skills may be able to load the folders in `.claude/skills/`. This is untested. The subagents, hooks and installer are made for Claude Code.
 
 ## Main skills
 
@@ -99,3 +101,7 @@ These run in their own context and are called by the skills when needed; you do 
 - [docs/GUIDE.md](docs/GUIDE.md): full user guide, including troubleshooting and how to improve the agents.
 - [docs/README.md](docs/README.md): documentation index, including the design of each agent (in Vietnamese).
 - [AGENTS.md](AGENTS.md): conventions for working on this repo.
+
+## License
+
+[MIT](LICENSE)

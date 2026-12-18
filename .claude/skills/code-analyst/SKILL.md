@@ -58,7 +58,7 @@ Script paths: `<skills>` below is the directory that contains this skill's direc
 ## P1 Recon → `02-evidence.md`
 
 - **`small`:** follow skill `code-recon` yourself (read `<skills>/code-recon/SKILL.md` if it is not loaded), with its `small` budget, and write the ledger with template `<skills>/code-recon/templates/02-evidence.md`.
-- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards, whether the task changes persisted data, the repo rules that concern recon, and the architecture entries that bear on the task (copy those lines; never the whole card). When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash.
+- **`medium` / `large`:** delegate to the `code-recon` subagent. Its prompt must be self-contained: repo root, output path, the task goal in **one line** (no solution or direction you are considering), task type, level, research questions and anchors, the kb path and the matching cards, whether the task changes persisted data, the repo rules that concern recon, and the architecture entries that bear on the task (copy those lines; never the whole card). When returning after P2: only the new questions and the code areas still to read; write to `02-evidence-2.md`, E# continuing. At `large` with independent areas, run 2–3 subagents in parallel, each with its own output file `02-evidence-<area>.md` and its own E# prefix (E1…, F1…, G1…) so the numbers do not clash. No subagents in this tool: trace it yourself with the `code-recon` skill, same output file.
 
 You get a summary back. Do not re-read what recon read; open a file only to check a claim the solution depends on.
 
@@ -94,7 +94,7 @@ python3 <skills>/grounding-check/scripts/verify_citations.py --root <repo root> 
 
 **P4b, `small` / `medium`: self-check** without opening new files: every code claim has a source; the place to change and its neighbours are `đã đọc`, not `từ thẻ kb`; every user of the change area appears in the impact section or in "Giới hạn"; the solution matches every `**Đã chốt:**`; assumptions are listed. Set `status: checked`.
 
-**P4b, `large` (or when the user asks): independent reviewer.** Delegate to `analysis-reviewer` with the repo root, `01-intake.md`, `02-evidence*.md`, `04-report.md` and `03-questions.md` if present. On `blocker` findings, fix and review again, at most 2 rounds. Log a learning for every finding you agree with. Set `status: reviewed` once P4a passes and no `blocker` remains.
+**P4b, `large` (or when the user asks): independent reviewer.** Delegate to `analysis-reviewer` with the repo root, `01-intake.md`, `02-evidence*.md`, `04-report.md` and `03-questions.md` if present. On `blocker` findings, fix and review again, at most 2 rounds. Log a learning for every finding you agree with. Set `status: reviewed` once P4a passes and no `blocker` remains. No subagents in this tool: do the self-check instead, keep `status: checked` and tell the user there was no independent review.
 
 ## P5 Save to kb (every level, after P4)
 

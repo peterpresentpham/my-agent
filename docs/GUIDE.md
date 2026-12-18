@@ -41,7 +41,7 @@ Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analys
 ### Install
 
 ```bash
-git clone git@github-personal:peterpresentpham/my-agent.git ~/Documents/personal/my-agent
+git clone https://github.com/peterpresentpham/my-agent.git ~/Documents/personal/my-agent
 cd ~/Documents/personal/my-agent
 scripts/install.sh --help                  # commands and valid names
 scripts/install.sh --list                  # what is installed, what needs what

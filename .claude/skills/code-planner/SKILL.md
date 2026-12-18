@@ -122,7 +122,7 @@ The `grounding-check` directory sits next to this skill's directory: `../groundi
 7. **Old data:** every phase that changes a key or a stored, cached or queued format covers the items that still have the old form, and no save path can write a stale cached copy over newer data. (user request: PR review ideas)
 8. **Relied-on behaviour and rules:** every assumption about libraries, hosts, deploy and writers is cited or has a check step; every rule has an invariant and its test values were worked through it.
 
-**P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md` (if it exists), `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with.
+**P3c: independent reviewer.** Delegate to the `plan-reviewer` subagent with the repo root path, `04-report.md`, `03-questions.md` (if it exists), `05-plan*.md`. On `blocker` findings, fix and review again, at most 2 rounds. Log a `plan.*` learning for every reviewer finding you agree with. No subagents in this tool: rely on P3b and tell the user there was no independent review.
 
 When done, set `status: reviewed` in the frontmatter of `05-plan.md`.
 
