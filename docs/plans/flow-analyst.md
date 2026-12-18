@@ -1,6 +1,6 @@
 # Kế hoạch: agent `flow-analyst`
 
-Trạng thái: **đã làm bước 1–4** và đã cài vào `~/.claude` và `~/.claude-personal` (chưa commit); bước 5 chờ bạn chọn repo chạy thử.
+Trạng thái: **đã làm bước 1–4** và đã cài vào `~/.claude` và `~/.claude-personal` (commit `c8bb701`); bước 5 đang chạy thử.
 Ngày: 2026-12-11. Bản này thay cho bản nháp `architecture-analyst.md` trước đó, đã xoá vì quá phức tạp.
 
 ## 1. Mục tiêu
@@ -216,3 +216,35 @@ Chỉ thêm subagent dò luồng khi thấy thật sự cần, tức là luồng
 - **Template thêm mục "10. Bằng chứng"** để chứa các trích dẫn nguyên văn, vì `verify_citations` chỉ kiểm được nội dung trích dẫn khi chúng nằm trong khối code có dòng `path:line`. Mục kiểm tra chuyển thành số 11.
 - **Lint còn kiểm cả các message trong `sequenceDiagram`,** trừ message trả lời (`-->>`), chứ không chỉ kiểm `flowchart`.
 - Danh sách từ khoá và động từ mơ hồ nằm trong hai khối `lint:` ở cuối `reference.md`. Danh sách heading bắt buộc lấy từ `templates/trace.md`. Nhờ vậy mỗi thứ chỉ định nghĩa ở một nơi.
+
+## 11. Điều chỉnh sau khi chạy thử
+
+**2026-12-15. Không gọi tên các khái niệm như race condition, eventual consistency** (bạn nhận xét sau khi chạy thử). Agent mô tả lại đúng hiện tượng nhưng không nói ra từ khoá, kể cả ở tính năng chính.
+
+Nguyên nhân: danh mục chỉ có pattern (giải pháp), không có khái niệm (vấn đề và tính chất); bộ câu hỏi không có câu về đồng thời và nhất quán; không có bước rà theo danh sách.
+
+Đã sửa:
+- `reference.md`:
+  - thêm câu hỏi 7 "đồng thời và nhất quán" (thành 8 câu);
+  - thêm mục 4, bảng khoảng 24 khái niệm, mỗi khái niệm kèm dấu hiệu trong code và hệ quả thường gặp;
+  - thêm quy tắc gọi tên: chỉ gọi khi có dấu hiệu trong code; khái niệm đã được code chặn cũng ghi; phụ thuộc vào triển khai thì ghi `[Suy luận]`;
+  - thêm Asynchronous Request–Reply vào danh sách pattern.
+- Template: thêm mục "2. Khái niệm then chốt"; cột "Pattern" đổi thành "Pattern / khái niệm".
+- `SKILL.md`: thêm lượt rà khái niệm theo bảng trước bước kiểm; các chỗ trỏ tới mục trong tài liệu đổi sang trỏ theo tên mục.
+- Lint:
+  - T5 (cảnh báo): câu hoặc dòng bảng tả chuyện đồng thời hoặc nhất quán mà không có tên khái niệm;
+  - T6 (lỗi): mục "Khái niệm then chốt" bỏ trống.
+- Reviewer: thêm bước kiểm khái niệm. Reviewer tự tìm dấu hiệu trong code; khái niệm ảnh hưởng tới kết quả nghiệp vụ chính mà không được gọi tên thì xếp `major`.
+- Tài liệu mẫu: có mục khái niệm với 5 dòng, gồm 1 khái niệm đã được code chặn.
+
+**2026-12-18. Không chủ động dùng lại trace cũ** (bạn nhận xét: task lớn và nhiều dần, không thể tự nhớ file nào dùng lại được; code cũng có thể đã đổi).
+
+Đã sửa:
+- `scripts/trace_reuse.py`, kèm test:
+  - `find`: xếp hạng trace theo từ của task và theo tên file, bảng, route; chỉ ra mục khớp để không phải đọc cả file;
+  - `check`: so từng chỗ trích dẫn với code hiện tại, theo từng repo (một trace có thể trải qua nhiều repo, nhiều nhánh), và tìm file mới nhắc tới các tên trong `keys:`;
+  - `stamp`: ghi mốc commit từng repo vào phần đầu trace.
+- `SKILL.md` bước 1: luôn tìm trace cũ trước khi dò. Cùng luồng thì cập nhật file cũ; trùng một đoạn thì dùng lại đoạn đó; code đã đổi thì dò lại chặng bị ảnh hưởng.
+- Template: `commit:` thay bằng `keys:` (agent điền) và `baseline:` (script ghi).
+
+Giới hạn: `check` chỉ thấy thay đổi ở file được trích dẫn và file nhắc tới `keys:`. Vì vậy skill vẫn bắt grep lại nơi đọc, nơi ghi và cấu hình, và mở lại code ở các điểm quyết định kết quả chính.

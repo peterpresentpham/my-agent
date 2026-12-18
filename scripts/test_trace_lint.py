@@ -19,13 +19,18 @@ spec.loader.exec_module(tl)
 REF = (SKILL / "reference.md").read_text(encoding="utf-8")
 MECH = tl.compile_terms(tl.read_block(REF, "lint:mechanisms"))
 VAGUE = tl.compile_terms(tl.read_block(REF, "lint:vague"))
+CONCEPTS = tl.compile_terms(tl.read_block(REF, "lint:concepts"))
+HINTS = tl.compile_terms(tl.read_block(REF, "lint:concept-hints"))
 HEADINGS = tl.template_headings((SKILL / "templates" / "trace.md").read_text(encoding="utf-8"))
-ALL_HEADINGS = "\n".join("## {}. {}\n".format(i + 1, h.split(". ", 1)[-1]) for i, h in enumerate(HEADINGS))
+ALL_HEADINGS = "\n".join(
+    "## {}. {}\n{}".format(i + 1, h.split(". ", 1)[-1], "Không có.\n" if "Khái niệm" in h else "")
+    for i, h in enumerate(HEADINGS)
+)
 
 
 def run(body, with_headings=True):
     doc = body + ("\n" + ALL_HEADINGS if with_headings else "")
-    return tl.lint(doc, MECH, VAGUE, HEADINGS)
+    return tl.lint(doc, MECH, VAGUE, HEADINGS, CONCEPTS, HINTS)
 
 
 def rules(findings, level=None):
@@ -41,10 +46,13 @@ class BlocksTest(unittest.TestCase):
         self.assertGreater(len(MECH), 20)
         self.assertGreater(len(VAGUE), 5)
         self.assertIn("1. Tóm tắt", HEADINGS)
+        self.assertIn("2. Khái niệm then chốt", HEADINGS)
+        self.assertGreater(len(CONCEPTS), 20)
+        self.assertGreater(len(HINTS), 5)
 
     def test_example_is_clean(self):
         text = (SKILL / "templates" / "example.md").read_text(encoding="utf-8")
-        self.assertEqual(tl.lint(text, MECH, VAGUE, HEADINGS), [])
+        self.assertEqual(tl.lint(text, MECH, VAGUE, HEADINGS, CONCEPTS, HINTS), [])
 
 
 class FlowchartTest(unittest.TestCase):
@@ -138,6 +146,34 @@ class VagueTest(unittest.TestCase):
         self.assertEqual(run(doc), [])
 
 
+class ConceptTest(unittest.TestCase):
+    def test_hint_without_concept_warns(self):
+        f = run("Hai worker có thể cùng lúc cập nhật số dư, lần sau ghi đè lần trước.\n")
+        self.assertEqual(rules(f, "warning"), ["T5"])
+        self.assertEqual(rules(f, "error"), [])
+
+    def test_hint_with_concept_ok(self):
+        self.assertEqual(run("Hai worker có thể cùng lúc cập nhật số dư: lost update.\n"), [])
+
+    def test_prevented_concept_counts(self):
+        self.assertEqual(run("Hai worker không lấy cùng lúc một job nhờ SKIP LOCKED.\n"), [])
+
+    def test_table_row_checked_as_a_whole(self):
+        doc = "| Bước | Ghi chú | Khái niệm |\n|---|---|---|\n| 3 | file bị ghi đè cùng key | idempotent |\n"
+        self.assertEqual(run(doc), [])
+        doc = "| Bước | Ghi chú |\n|---|---|\n| 3 | file bị ghi đè cùng key |\n"
+        self.assertEqual(rules(run(doc), "warning"), ["T5"])
+
+    def test_empty_concept_section_is_error(self):
+        doc = "\n".join("## " + h + ("\n| Khái niệm | Ở đâu |\n|---|---|\n" if "Khái niệm" in h else "") for h in HEADINGS)
+        f = run(doc, with_headings=False)
+        self.assertEqual(rules(f), ["T6"])
+
+    def test_concept_section_with_concept_ok(self):
+        doc = "\n".join("## " + h + ("\n- Eventual consistency giữa web và worker.\n" if "Khái niệm" in h else "") for h in HEADINGS)
+        self.assertEqual(run(doc, with_headings=False), [])
+
+
 class HeadingTest(unittest.TestCase):
     def test_missing_headings(self):
         f = run("# Luồng: x\n## 1. Tóm tắt\n", with_headings=False)
@@ -145,7 +181,7 @@ class HeadingTest(unittest.TestCase):
         self.assertEqual(len(f), len(HEADINGS) - 1)
 
     def test_numbering_not_required(self):
-        doc = "\n".join("## " + h.split(". ", 1)[-1] for h in HEADINGS)
+        doc = "\n".join("## " + h.split(". ", 1)[-1] + ("\nKhông có." if "Khái niệm" in h else "") for h in HEADINGS)
         self.assertEqual(run(doc, with_headings=False), [])
 
 

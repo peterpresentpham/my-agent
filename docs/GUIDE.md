@@ -1,10 +1,10 @@
 # my-agent: installation and usage guide
 
-> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-09 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [how it runs](agents/code-analyst-flow.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md)
+> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-18 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [how it runs](agents/code-analyst-flow.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md)
 
 ## 1. What this repo is
 
-`my-agent` holds personal **skills** and **subagents** for Claude Code. Everything is Markdown, plus a few small Python scripts.
+`my-agent` holds personal **skills** and **subagents** for Claude Code. Everything is Markdown, plus a few small scripts (Python, and one in Node).
 
 - **Skill:** a folder with a `SKILL.md` that describes *how to do* a task. Claude loads a skill into the conversation when you type `/skill-name`, or when the current task matches the skill's description.
 - **Subagent:** a `.md` file describing an agent that works on its own: separate context, a limited set of tools, and it returns a summary when done.
@@ -25,8 +25,9 @@ Skill and subagent instructions are written in English, which costs fewer tokens
 | `translation-reviewer` | subagent | Independent editing of `translate-vi` translations |
 | `flow-analyst` | skill + script, **main command** | Explains how one flow runs, from an entry point, with the mechanism of every interaction |
 | `flow-reviewer` | subagent | Independent review of a `flow-analyst` document |
+| `draw-mermaid` | skill + script, **main command** | Draws or tidies Mermaid diagrams |
 
-Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`** and **`/translate-vi`**. The rest are invoked automatically.
+Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`**, **`/translate-vi`** and **`/draw-mermaid`**. The rest are invoked automatically.
 
 ## 2. Installation
 
@@ -35,6 +36,7 @@ Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analys
 - Claude Code (CLI), installed and logged in.
 - Python 3.9 or later (`python3 --version`).
 - Git.
+- Only for `draw-mermaid`: Node and Chrome (section 7).
 
 ### Install
 
@@ -328,7 +330,7 @@ scripts/install.sh flow-analyst   # with flow-reviewer, clarify-questions, groun
 ```
 /flow-analyst <entry point or question>   # e.g. "luồng tạo đơn hàng từ API", "job đồng bộ hằng đêm"
 /flow-analyst                             # lists the entry points it finds and asks you to pick
-/flow-analyst <slug>                      # continue an existing trace
+/flow-analyst <slug>                      # continue a specific trace (optional: it finds related ones itself)
 /flow-analyst review <slug>               # run the independent review again
 ```
 
@@ -337,16 +339,34 @@ scripts/install.sh flow-analyst   # with flow-reviewer, clarify-questions, groun
 One document, `.analysis/traces/<slug>.md`, usable on the first read:
 - the business flow in plain words, then a Mermaid `sequenceDiagram` and a step table (Bước | Ở đâu | Làm gì | Giao tiếp | Pattern);
 - for every interaction, **the mechanism** instead of "A gọi B": sync API (method, auth, timeout, retry), webhook (who provides the endpoint), queue, a table used as a queue, cron, DB connection (pool, pooler, mode), file, subprocess, unofficial endpoint;
+- a "Khái niệm then chốt" (key concepts) section naming the problems and guarantees of the flow, such as race condition, eventual consistency, dual write or at-least-once, with the code that causes them or what prevents them;
 - data stores with who writes and who reads them, failure behaviour per step, external dependencies (official or not), a check of the repo's README/docs against the code, risks, and what was not followed yet;
 - verbatim quotes for the key claims and, at the end, what the checks and the reviewer found.
 
 ### Steps
 
-1. Find the entry point. It asks only if several candidates would lead to different flows.
-2. Trace hop by hop. Each hop answers seven questions: where, what, which mechanism, what is stored, side effects, on failure, pattern.
+1. Find the entry point, then search earlier traces for anything related. It asks only if several candidates would lead to different flows.
+2. Trace hop by hop. Each hop answers eight questions: where, what, which mechanism, what is stored, side effects, on failure, concurrency and consistency, patterns and concepts. Before checking, a concept pass goes through a checklist of code signals (race condition, lost update, eventual consistency, dual write, duplicate processing…) so known problems are named, not paraphrased.
 3. Check against the README/docs, config and deployment files, and external dependencies.
 4. Write the document.
-5. Run `verify_citations` and `trace_lint` (mechanism labels on every arrow, a filled "Giao tiếp" column, no vague verbs, all sections present), then the `flow-reviewer` subagent on a new document, fix what it finds, and hand over a 5–8 line summary.
+5. Run `verify_citations` and `trace_lint` (mechanism labels on every arrow, a filled "Giao tiếp" column, no vague verbs, concurrency described with its concept name, all sections present), then the `flow-reviewer` subagent on a new document, fix what it finds, and hand over a 5–8 line summary.
+
+### Reusing earlier traces
+
+You do not need to remember what was analyzed before. On every request the agent searches the traces of this folder, its parent folders and the repos directly inside it, then checks each cited place against today's code:
+
+- **same flow:** it updates the existing document instead of writing a second one;
+- **a shared part** (a worker, a gateway, a table): it reuses that part and traces only the rest;
+- **code changed since:** only the affected steps are traced again. The old trace says where to look; the current code decides what is true.
+
+It says in one line what it reuses and what is outdated. To ignore earlier work, add "làm lại từ đầu" (start over). Traces written before this feature have no recorded baseline for some repos; those parts count as hints only, and get a baseline when the trace is next updated.
+
+Run it by hand:
+
+```bash
+python3 <config>/skills/flow-analyst/scripts/trace_reuse.py find --root . "thanh toán" checkout
+python3 <config>/skills/flow-analyst/scripts/trace_reuse.py check --root . .analysis/traces/<slug>.md
+```
 
 ### Steering
 
@@ -354,7 +374,24 @@ Say what you want in chat: "đào sâu bước 3" (go deeper into step 3), "đi 
 
 flow-analyst has no self-improvement: when its output is off, adjust the files listed in [agents/flow-analyst.md](agents/flow-analyst.md) or describe the problem and have the change checked in a session on this repo.
 
-## 7. Self-improvement
+## 7. Using draw-mermaid
+
+Draws a Mermaid diagram, or tidies an existing one: fewer crossing links, linked shapes close together.
+
+```bash
+scripts/install.sh draw-mermaid
+```
+
+```
+/draw-mermaid <what to draw>   # new diagram
+/draw-mermaid <file.md>        # tidy the diagrams in a file
+```
+
+- **Flowcharts** are tidied by changing only the order of the lines; shapes, labels, links and styles stay the same. Other types are only drawn, to check them.
+- If order is not enough, the agent proposes changes such as splitting the diagram.
+- The script needs Node, Chrome, and a `node_modules` folder holding `mermaid` and `playwright-core`. The default is `~/Documents/personal/experiment-web/node_modules`; for another one, set `MERMAID_MODULES`.
+
+## 8. Self-improvement
 
 ### What the agent records
 
@@ -402,7 +439,7 @@ python3 .claude/skills/self-improvement/scripts/learnings.py list  --agent code-
 
 Size is tiny: each learning is about 0.5–2 KB, usually a few MB a year at most.
 
-## 8. Watching file reads (read-watch hook)
+## 9. Watching file reads (read-watch hook)
 
 `read-watch` is a Claude Code hook. It **only observes and tells you**: it never blocks, never rewrites a command and never adds anything to the agent's context. What to fix or optimize is your call.
 
@@ -453,7 +490,7 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 
 `<config>/hooks/read-watch.py` is a symlink to `.claude/hooks/read-watch.py` in the repo. Thresholds are set with environment variables placed before `python3` (see the top of the hook file). Add `READ_WATCH_NOTIFY=macos` to also show a macOS notification. Tests: `python3 scripts/test_read_watch.py`.
 
-## 9. Privacy and safety
+## 10. Privacy and safety
 
 - **Keep the `my-agent` repo private on GitHub**, because `.learnings/` may describe the repos you work on.
 - Skills tell agents **not to copy verbatim code, secrets or internal company system names** into `my-agent` learnings. The script masks strings that look like tokens or keys, but review `.learnings/` now and then before committing.
@@ -461,7 +498,7 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 - `code-recon` may only write files in `.analysis/<slug>/` (for flow cards, only the script may fix line numbers). `analysis-reviewer` and `plan-reviewer` may not edit any file.
 - New machine: clone `my-agent` and run `scripts/install.sh` (everything) or `scripts/install.sh <name>` (selected items). Without `.learnings/` the agents still work normally; it is only needed for improvement.
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | What to do |
 |---|---|
@@ -476,7 +513,7 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 | A flow card is wrong about the code | Tell the agent to fix the card and record a `locate.stale-kb` learning. If the card is badly wrong, delete the card file and its line in `INDEX.md`; the agent will trace it again next time. |
 | Check citations by hand | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/04-report.md`. Add `--fix` to let the script fix shifted line numbers and file names missing a path (do not use `--fix` on `03-questions.md`, which holds your answers). |
 
-## 11. Repo layout
+## 12. Repo layout
 
 ```
 my-agent/
@@ -486,7 +523,8 @@ my-agent/
 ├── docs/                     # documentation, index in docs/README.md
 ├── .claude/
 │   ├── skills/               # skills: code-analyst, code-planner, code-recon, clarify-questions,
-│   │                         #         grounding-check, self-improvement, translate-vi, flow-analyst
+│   │                         #         grounding-check, self-improvement, translate-vi, flow-analyst,
+│   │                         #         draw-mermaid
 │   ├── agents/               # subagents: code-recon, analysis-reviewer, plan-reviewer,
 │   │                         #            translation-reviewer, flow-reviewer
 │   └── hooks/                # hooks: read-watch (watches file reads)
@@ -495,6 +533,6 @@ my-agent/
 └── scripts/
     ├── install.sh            # install / uninstall, everything or selected items
     ├── deps.txt              # what needs what
-    ├── test_*.py             # tests for the scripts
+    ├── test_*                # tests for the scripts
     └── read_watch_report.py  # read-watch report
 ```

@@ -1,112 +1,101 @@
 # my-agent
 
-Personal agents and skills for Claude Code, shared across every repo and conversation.
+Personal skills and agents for Claude Code: install once, use them in every repo and every session.
 
-Full user guide: [docs/GUIDE.md](docs/GUIDE.md).
+| Command | Use it when |
+|---|---|
+| [`/flow-analyst`](#flow-analyst) | You want to understand how a flow in the code works today |
+| [`/code-analyst`](#code-analyst) | You have a task and need to know the current code and which approach to take |
+| [`/code-planner`](#code-planner) | The analysis is done and a large task needs to be split into phases |
+| [`/draw-mermaid`](#draw-mermaid) | You need a Mermaid diagram, or want to tidy a tangled one |
+| [`/translate-vi`](#translate-vi) | You want to translate a story or book from English to Vietnamese |
+
+For a large task, the usual order is `/code-analyst` → `/code-planner` → code each phase → `/code-analyst retro`.
+
+The skills talk to you and write their results in Vietnamese.
 
 ## Install
 
 ```bash
 git clone git@github-personal:peterpresentpham/my-agent.git
 cd my-agent
-scripts/install.sh --help        # options, valid names
-scripts/install.sh --list        # what is installed
-scripts/install.sh code-analyst  # includes code-planner
 scripts/install.sh               # everything
+scripts/install.sh flow-analyst  # or only the skills you need
 ```
 
-Pass any skill or subagent names; what they need is installed too (see [scripts/deps.txt](scripts/deps.txt)). `code-analyst` and `code-planner` always install together. Add `--dry-run` to preview. If a skill and a subagent share a name, use `skills/<name>` or `agents/<name>` to pick one.
+Then open a new Claude Code session. The script also installs whatever a skill depends on. It only creates symlinks, so edits in this repo reach every new session. To uninstall or see other options, run `scripts/install.sh --help`.
 
-The script only creates symlinks in `$CLAUDE_CONFIG_DIR` (default `~/.claude`), so edits in this repo reach every new session.
-
-Uninstall:
-
-```bash
-scripts/install.sh --uninstall code-analyst  # one
-scripts/install.sh --uninstall               # all
-```
-
-Uninstalling one item also removes its dependencies, except main agents and anything other installed items still need. Uninstalling `code-analyst` also removes `code-planner`; `code-planner` cannot be removed on its own.
-
-## Agents
-
-### code-analyst
-
-Analyzes a codebase for a task by tracing its data flow (trigger, processing, storage, side effects, readers) with `file:line` evidence. It asks only what the code cannot answer and what changes the solution, then writes a report: the current flow, the approach(es), and a recommended solution. Each analysis saves **flow cards** in `.analysis/kb/`, checked against the code by a script, so later tasks re-read less. Design: [docs/agents/code-analyst.md](docs/agents/code-analyst.md).
-
-```
-/code-analyst [nhỏ|vừa|lớn] <task>
-/code-analyst lớn <slug>
-/code-analyst continue <slug>
-/code-analyst retro <slug> [base..head]
-```
-
-- `<task>`: a new task; the description may be vague. The agent picks a level (small, medium, large) and says why; you can force one. `lite` means small.
-- `lớn <slug>`: upgrade an existing analysis to the large level (more reading plus an independent review).
-- `continue`: resume after answering questions, or from a new conversation.
-- `retro`: after the task is coded, compare the report with the real diff, log learnings and fix the flow cards.
-
-Output goes to `<repo>/.analysis/`:
-
-| File | Content |
-|---|---|
-| `kb/INDEX.md`, `kb/flows/*.md` | Flow cards reused across tasks |
-| `<slug>/01-intake.md` | Task understanding, level, matching cards |
-| `<slug>/02-evidence.md` | Evidence ledger: the flow, users of the change area, `file:line` quotes |
-| `<slug>/03-questions.md` | Questions and answers (only if something had to be asked) |
-| `<slug>/04-report.md` | Current flow, approaches, solution, impact, assumptions |
-
-### code-planner
-
-Turns a reviewed `code-analyst` report into an implementation plan for fairly large tasks. The plan has 3–7 phases of about one PR each, every phase with interfaces, tests, verify commands and rollback. Output: `.analysis/<slug>/05-plan.md`. Design: [docs/agents/code-planner.md](docs/agents/code-planner.md).
-
-```
-/code-planner <slug>
-/code-planner continue <slug>
-/code-planner next <slug>
-```
-
-- `<slug>`: draft the outline, then stop for your approval.
-- `continue`: write the detailed phases after approval.
-- `next`: print a brief of the next phase to hand to another conversation.
-
-### translate-vi
-
-Translates English fiction (a short story or a whole book) into natural Vietnamese. It first writes a translation bible (characters, a speaker-to-listener pronoun matrix, how the narrator refers to each character, terms) and waits for your approval, then translates segment by segment with paragraph alignment, script checks and an independent editor. Design: [docs/agents/translate-vi.md](docs/agents/translate-vi.md).
-
-```
-/translate-vi <file>
-/translate-vi continue <slug>
-/translate-vi check <slug>
-```
-
-Output goes to `translations/<slug>/` in the current folder; the final text is `translation.vi.md`.
+## Main skills
 
 ### flow-analyst
 
-Explains how one flow runs today, from an entry point (route, CLI command, job, consumer, webhook), following the data hop by hop. Every interaction names its mechanism (sync API, webhook, queue, table used as a queue, cron, DB connection through pool or pooler…) instead of "A calls B", with `file:line` evidence, Mermaid diagrams, failure behaviour, external dependencies and a check of the repo's docs. An independent reviewer checks each new document. Output: `.analysis/traces/<slug>.md`. Design: [docs/agents/flow-analyst.md](docs/agents/flow-analyst.md).
+Explains how **one flow** runs today, from its entry point (route, job, webhook, CLI command…) and step by step along the data. The document has diagrams, `file:line` evidence, how the parts communicate, and what happens on failure. It only reads code and never proposes changes.
 
 ```
-/flow-analyst <entry point or question>
-/flow-analyst <slug>
-/flow-analyst review <slug>
+/flow-analyst luồng tạo đơn hàng từ API
 ```
 
-### self-improvement
+Output: `.analysis/traces/<slug>.md`
 
-Groups logged learnings and proposes small skill changes for you to approve. Run it inside this repo:
+### code-analyst
+
+Analyzes the code **for a task**, even a vaguely described one. It traces the relevant data flow, asks only what the code cannot answer, then writes a report with the current flow, the possible approaches and a recommended solution. Flows it has read are saved, so later analyses go faster.
 
 ```
-/self-improvement review code-analyst
+/code-analyst <task>             # picks the depth itself
+/code-analyst lớn <task>         # set the depth: nhỏ (small), vừa (medium) or lớn (large)
+/code-analyst continue <slug>    # resume an unfinished analysis
+/code-analyst retro <slug>       # after coding, compare the report with the real diff and log lessons
 ```
 
-Quick stats:
+Output: `.analysis/<slug>/04-report.md`
 
-```bash
-python3 .claude/skills/self-improvement/scripts/\
-learnings.py stats --agent code-analyst
+### code-planner
+
+Turns a `code-analyst` report into a plan of 3–7 phases. Each phase is about one PR, can be merged and deployed on its own, and comes with tests, verification commands and a rollback.
+
+```
+/code-planner <slug>             # draft the outline, then wait for approval
+/code-planner continue <slug>    # once approved, write the detailed phases
+/code-planner next <slug>        # brief of the next phase, to hand to another session
 ```
 
-## Docs
+Output: `.analysis/<slug>/05-plan.md`
 
-Index: [docs/README.md](docs/README.md). Conventions for AI agents working on this repo: [AGENTS.md](AGENTS.md).
+### draw-mermaid
+
+Draws a Mermaid diagram, or tidies an existing one, so it reads well on GitHub and in Markdown files. For flowcharts, a script reorders the lines to reduce crossing links without changing the content. Needs Node, Chrome, and the `mermaid` and `playwright-core` libraries ([details](docs/GUIDE.md#7-using-draw-mermaid)).
+
+```
+/draw-mermaid vẽ luồng đăng nhập bằng Google
+/draw-mermaid docs/abc.md
+```
+
+### translate-vi
+
+Translates a short story or a whole book into natural Vietnamese. It first writes a translation bible (characters, pronouns, terms) and waits for your approval, then translates segment by segment, runs script checks and has a separate agent edit the result.
+
+```
+/translate-vi <file>
+/translate-vi continue <slug>    # keep translating, even in a new session
+```
+
+Output: `translations/<slug>/translation.vi.md`
+
+## Supporting agents
+
+These run in their own context and are called by the skills when needed; you do not call them yourself.
+
+| Agent | Job |
+|---|---|
+| `code-recon` | Traces code and records evidence for `code-analyst` |
+| `analysis-reviewer` | Reviews `code-analyst` reports |
+| `plan-reviewer` | Reviews `code-planner` plans |
+| `flow-reviewer` | Reviews `flow-analyst` documents |
+| `translation-reviewer` | Edits `translate-vi` translations |
+
+## More
+
+- [docs/GUIDE.md](docs/GUIDE.md): full user guide, including troubleshooting and how to improve the agents.
+- [docs/README.md](docs/README.md): documentation index, including the design of each agent (in Vietnamese).
+- [AGENTS.md](AGENTS.md): conventions for working on this repo.

@@ -1,6 +1,6 @@
 # Tài liệu my-agent
 
-> **Mục đích:** mục lục tài liệu và quy ước viết tài liệu trong repo. · **Cập nhật:** 2026-12-03
+> **Mục đích:** mục lục tài liệu và quy ước viết tài liệu trong repo. · **Cập nhật:** 2026-12-18
 
 ## 1. Mục lục
 
@@ -12,6 +12,7 @@
 | [agents/translate-vi.md](agents/translate-vi.md) | Người sửa agent | Thiết kế `translate-vi`: lỗi cần chặn, sổ tay dịch, bảng xưng hô, kiểm bằng script, biên tập |
 | [agents/flow-analyst.md](agents/flow-analyst.md) | Người sửa agent | Thiết kế `flow-analyst`, cơ chế giữ chất lượng, muốn đổi gì thì sửa file nào |
 | [plans/flow-analyst.md](plans/flow-analyst.md) | Người sửa agent | Kế hoạch xây `flow-analyst` |
+| [plans/draw-mermaid.md](plans/draw-mermaid.md) | Người sửa agent | Bàn giao `draw-mermaid`: cách script hoạt động, việc đã làm, việc còn lại |
 | [agents/code-analyst-flow.md](agents/code-analyst-flow.md) | Người dùng muốn hiểu sâu | Chuyện gì thực sự xảy ra khi chạy, có sơ đồ Mermaid |
 | [agents/code-analyst-comparison.md](agents/code-analyst-comparison.md) | Người sửa agent | So sánh với feature-dev, HumanLayer, Spec Kit, superpowers; các ý đã mượn |
 | [external-skills.md](external-skills.md) | Tham khảo | Skill, agent, công cụ của người khác đã xem và quyết định |

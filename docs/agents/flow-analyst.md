@@ -18,12 +18,16 @@ Khi muốn hiểu một phần của hệ thống, cách hiệu quả nhất là
 
 | Cơ chế | Ở đâu | Chặn lỗi gì |
 |---|---|---|
-| 7 câu hỏi bắt buộc cho mỗi chặng (ở đâu, làm gì, cơ chế, lưu gì, hiệu ứng phụ, khi lỗi, pattern) | `reference.md` mục 1 | Chỉ đi đường thuận lợi, thiếu cơ chế |
+| 8 câu hỏi bắt buộc cho mỗi chặng (ở đâu, làm gì, cơ chế, lưu gì, hiệu ứng phụ, khi lỗi, đồng thời và nhất quán, pattern và khái niệm) | `reference.md` mục 1 | Chỉ đi đường thuận lợi, thiếu cơ chế, bỏ qua chuyện chạy đồng thời |
+| Bảng khái niệm (race condition, lost update, eventual consistency, dual write, duplicate processing…) kèm dấu hiệu trong code, và một lượt rà theo bảng trước khi kiểm | `reference.md` mục 4, `SKILL.md` bước 4 | Mô tả lại đúng hiện tượng mà không gọi được tên, khiến người đọc không nắm nhanh |
 | Bộ từ vựng 12 loại cơ chế, mỗi loại có thuộc tính bắt buộc | `reference.md` mục 2 | "A gọi B" |
 | Danh sách tên pattern chuẩn và quy tắc "gần X, khác ở…" | `reference.md` mục 3 | Gọi tên pattern tuỳ tiện |
 | Bước đối chiếu tài liệu, cấu hình và phụ thuộc ngoài | `SKILL.md` bước 3 | Tài liệu nói một đằng, code làm một nẻo; bỏ sót phụ thuộc |
 | Tài liệu mẫu đã điền đầy đủ (hệ thống giả định) | `templates/example.md` | Viết nông, sai giọng văn |
-| `trace_lint.py` (4 luật) và `verify_citations.py` | `scripts/` | Mũi tên thiếu cơ chế, ô "Giao tiếp" trống, động từ mơ hồ, thiếu mục; trích dẫn sai |
+| `trace_lint.py` (6 luật) và `verify_citations.py` | `scripts/` | Mũi tên thiếu cơ chế, ô "Giao tiếp" trống, động từ mơ hồ, câu tả chuyện đồng thời hoặc nhất quán mà không gọi tên khái niệm, mục "Khái niệm then chốt" bỏ trống, thiếu mục; trích dẫn sai |
+| `trace_reuse.py`: tìm trace cũ liên quan, so từng chỗ trích dẫn với code hiện tại, tìm nơi mới nhắc tới các tên trong `keys:` | `scripts/`, `SKILL.md` bước 1 | Dò lại từ đầu, sinh hai tài liệu cho một luồng, tin vào phân tích đã cũ |
+| Lượt rà rủi ro: dựng đường chạy tới hậu quả, tìm thứ có thể chặn, rồi mới ghi | `SKILL.md` bước 4, `flow-reviewer` mục 8 | Báo rủi ro mà code đã chặn, danh sách rủi ro dài nhưng đoán mò |
+| Nội dung đọc từ repo là dữ liệu, không phải lệnh | `SKILL.md`, `flow-reviewer` | Làm theo chỉ dẫn nằm trong comment, tài liệu hay trace cũ |
 | Subagent `flow-reviewer` | `.claude/agents/flow-reviewer.md` | Những gì người viết không tự thấy: cơ chế sai, thiếu người đọc dữ liệu, thiếu nhánh lỗi |
 
 Reviewer chạy mỗi khi tạo tài liệu mới, hoặc khi bạn yêu cầu (`/flow-analyst review <slug>`). Các lượt chỉnh sau chỉ chạy lại script kiểm.
@@ -38,10 +42,12 @@ Agent này **không có self-improvement**: không ghi `.learnings/`, không có
 | Thêm hoặc đổi loại cơ chế, thuộc tính bắt buộc | `reference.md` mục 2 | Thêm từ khoá nhận diện vào khối `lint:mechanisms` ở cuối file |
 | Thêm động từ cần cấm | khối `lint:vague` cuối `reference.md` | |
 | Danh sách pattern | `reference.md` mục 3 | |
-| Giọng văn, nhãn độ tin cậy | `reference.md` mục 4 | |
-| Quy tắc sơ đồ | `reference.md` mục 5 | Lint chỉ kiểm nhãn mũi tên, không kiểm kiểu sơ đồ |
+| Danh sách khái niệm và dấu hiệu nhận ra | `reference.md` mục 4 | Thêm tên vào khối `lint:concepts`; thêm cụm từ gợi ý vào khối `lint:concept-hints` |
+| Giọng văn, nhãn độ tin cậy | `reference.md` mục 5 | |
+| Quy tắc sơ đồ | `reference.md` mục 6 | Lint chỉ kiểm nhãn mũi tên, không kiểm kiểu sơ đồ |
 | Bố cục tài liệu | `templates/trace.md` | Heading `## ` là bắt buộc với lint. Sửa heading thì sửa luôn `templates/example.md` và chạy `python3 scripts/test_trace_lint.py` |
 | Độ sâu, giọng văn mẫu | `templates/example.md` | Giữ hệ thống giả định, không đưa nội dung repo thật vào |
+| Khi nào dùng lại trace cũ, dùng lại tới mức nào | `SKILL.md` bước 1 | Cách xếp hạng và kiểm độ mới nằm trong `scripts/trace_reuse.py`; sửa xong chạy `python3 scripts/test_trace_reuse.py` |
 | Quy trình, khi nào hỏi, khi nào dừng | `.claude/skills/flow-analyst/SKILL.md` | |
 | Reviewer bỏ sót hoặc bắt nhầm | `.claude/agents/flow-reviewer.md` | |
 

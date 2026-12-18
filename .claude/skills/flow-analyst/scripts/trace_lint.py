@@ -10,9 +10,14 @@ Rules:
   T3  warning  a sentence or table cell with a vague verb ("gọi đến",
                "kết nối với", ...) and no mechanism keyword
   T4  error    every "## " heading of the template is present
+  T5  warning  a sentence or table row describing concurrency or consistency
+               ("cùng lúc", "ghi đè", "chưa cập nhật", ...) names no concept
+  T6  error    section "Khái niệm then chốt" names no concept and does not
+               say "Không có" / "Không thấy"
 
-Mechanism keywords and vague verbs come from the ```lint:mechanisms and
-```lint:vague blocks of reference.md; required headings come from
+Mechanism keywords, vague verbs, concept names and concept hints come from
+the ```lint:mechanisms, ```lint:vague, ```lint:concepts and
+```lint:concept-hints blocks of reference.md; required headings come from
 templates/trace.md. Text inside HTML comments is ignored.
 
 Exit code: 0 clean (warnings allowed), 1 errors, 2 usage error.
@@ -38,6 +43,8 @@ SEQ_MSG = re.compile(
 )
 SEQ_REPLY = {"-->>", "-->"}
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?;])\s+")
+CONCEPT_SECTION = "khái niệm then chốt"
+NONE_MARKERS = re.compile(r"không có|không thấy", re.I)
 
 
 def read_block(text, name):
@@ -112,7 +119,7 @@ def is_separator(line):
     return bool(re.fullmatch(r"\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*", line))
 
 
-def lint(doc_text, mechanisms, vague, headings):
+def lint(doc_text, mechanisms, vague, headings, concepts=None, hints=None):
     findings = []
 
     def add(line, level, rule, msg):
@@ -125,6 +132,9 @@ def lint(doc_text, mechanisms, vague, headings):
     diagram = None        # "flow" | "seq" | None inside a mermaid block
     table_col = None      # index of the "Giao tiếp" column in the current table
     prose = []            # (line_no, text) outside code blocks
+    section = None        # normalized title of the current "## " section
+    concept_text = []     # text of the "Khái niệm then chốt" section
+    hint_units = []       # (line_no, text) checked by T5: table rows and sentences
 
     for i, raw in enumerate(lines, 1):
         stripped = raw.strip()
@@ -173,6 +183,10 @@ def lint(doc_text, mechanisms, vague, headings):
             continue
 
         # outside code blocks
+        if raw.startswith("## "):
+            section = norm_heading(raw[3:])
+        elif section == CONCEPT_SECTION and stripped:
+            concept_text.append(stripped)
         if stripped.startswith("|"):
             cells = split_row(stripped)
             if is_separator(stripped):
@@ -188,15 +202,21 @@ def lint(doc_text, mechanisms, vague, headings):
                     add(i, "error", "T2", "\"Giao tiếp\" cell names no mechanism: " + cell)
             for c in cells:
                 prose.append((i, c))
+            hint_units.append((i, " | ".join(cells)))
             continue
         table_col = None
         if stripped:
             for part in SENTENCE_SPLIT.split(stripped):
                 prose.append((i, part))
+                hint_units.append((i, part))
 
     for line_no, unit in prose:
         if has_any(unit, vague) and not has_any(unit, mechanisms):
             add(line_no, "warning", "T3", "vague verb without a mechanism: " + unit[:120])
+    if hints and concepts:
+        for line_no, unit in hint_units:
+            if has_any(unit, hints) and not has_any(unit, concepts):
+                add(line_no, "warning", "T5", "concurrency/consistency described without a concept name: " + unit[:120])
 
     present = set()
     for i, raw in enumerate(lines, 1):
@@ -205,6 +225,11 @@ def lint(doc_text, mechanisms, vague, headings):
     for h in headings:
         if norm_heading(h) not in present:
             add(0, "error", "T4", "missing heading: ## " + h)
+
+    if concepts and CONCEPT_SECTION in present:
+        body = "\n".join(concept_text)
+        if not has_any(body, concepts) and not NONE_MARKERS.search(body):
+            add(0, "error", "T6", "section \"Khái niệm then chốt\" names no concept and does not say \"Không có\"")
 
     findings.sort(key=lambda f: (f["line"], f["rule"]))
     return findings
@@ -226,11 +251,16 @@ def main(argv=None):
         return 2
     mech_terms = read_block(ref_text, "lint:mechanisms")
     vague_terms = read_block(ref_text, "lint:vague")
-    if not mech_terms or not vague_terms:
-        print("error: lint:mechanisms or lint:vague block missing in " + args.reference, file=sys.stderr)
+    concept_terms = read_block(ref_text, "lint:concepts")
+    hint_terms = read_block(ref_text, "lint:concept-hints")
+    if not (mech_terms and vague_terms and concept_terms and hint_terms):
+        print("error: a lint: block (mechanisms, vague, concepts, concept-hints) is missing in "
+              + args.reference, file=sys.stderr)
         return 2
     mechanisms = compile_terms(mech_terms)
     vague = compile_terms(vague_terms)
+    concepts = compile_terms(concept_terms)
+    hints = compile_terms(hint_terms)
     headings = template_headings(tpl_text)
 
     results = {}
@@ -241,7 +271,7 @@ def main(argv=None):
         except OSError as e:
             print("error: " + str(e), file=sys.stderr)
             return 2
-        f = lint(text, mechanisms, vague, headings)
+        f = lint(text, mechanisms, vague, headings, concepts, hints)
         results[d] = f
         errors += sum(1 for x in f if x["level"] == "error")
 

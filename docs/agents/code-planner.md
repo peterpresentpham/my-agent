@@ -19,6 +19,7 @@
 | Câu bỏ ngỏ: "TBD", "xử lý edge case", "thêm validation phù hợp" | Mỗi bước phải để người làm chỉ viết ra *một* thứ hợp lý. Tự kiểm quét các cụm từ này |
 | Pha không đứng riêng được: merge xong hệ thống hỏng | Luật **lát dọc**; reviewer kiểm "chỉ merge tới pha N thì còn chạy không" |
 | Sai thứ tự deploy, hỏng dữ liệu khi đổi DB/API | **expand → migrate → contract**; ghi thứ tự deploy và feature flag; mỗi pha rủi ro có rollback |
+| Đổi khoá hoặc định dạng làm dữ liệu cũ không còn được nhận ra, hoặc bị xử lý hai lần | Dàn ý ghi pha nào chấp nhận **cả hai dạng**, pha nào bỏ dạng cũ và dựa vào bằng chứng gì; có test chạy lại một mục dạng cũ |
 | Tên và kiểu dữ liệu giữa các pha lệch nhau | Mục **Interface** (dùng gì / tạo ra gì) cho mỗi pha; tự kiểm khớp |
 | Kế hoạch dựa trên code đã thay đổi | P0 so `repo_commit` của báo cáo với HEAD, chạy lại script kiểm trích dẫn |
 | Sửa kế hoạch chi tiết tốn kém | **Dừng duyệt dàn ý** trước khi viết chi tiết |
