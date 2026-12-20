@@ -1,107 +1,72 @@
-# Thiết kế code-planner
+# code-planner
 
-> **Mục đích:** vì sao `code-planner` được thiết kế như hiện tại. Chi tiết hành vi nằm trong `.claude/skills/code-planner/SKILL.md`; khi tài liệu và skill lệch nhau thì skill là chuẩn. · **Cập nhật:** 2026-11-30 · **Liên quan:** [code-analyst](code-analyst.md), [luồng hoạt động](code-analyst-flow.md#9-code-planner)
-
-## 1. Bài toán
-
-- **Input:** báo cáo của `code-analyst` (`.analysis/<slug>/04-report.md`) đã qua review (hoặc bản `checked` người dùng chấp nhận), câu hỏi (nếu có) đã chốt, đã chọn phương án.
-- **Output:** `.analysis/<slug>/05-plan.md`, kế hoạch triển khai theo pha.
-- **Phạm vi:** task khá lớn đến lớn; task rất lớn thì hiếm gặp. Task nhỏ không cần kế hoạch.
-- **Người đọc kế hoạch:** một kỹ sư (người hoặc AI, thường ở conversation khác) **chưa đọc báo cáo và chưa đọc code**. Kế hoạch đưa ra các quyết định họ không tự đưa ra được (file nào, tên và chữ ký gì, test nào chứng minh pha đã xong), phần còn lại để họ tự làm.
-
-Ý tưởng lấy từ superpowers `writing-plans` và HumanLayer (`create-structure-outline`, `create-plan`), bỏ các phần chỉ hợp với task rất lớn (giao mỗi task cho một subagent, git worktree, TDD bắt buộc).
-
-## 2. Lỗi cần chặn
-
-| Lỗi | Cơ chế |
-|---|---|
-| Kế hoạch viết sẵn code (dài hơn code nó mô tả) | Chỉ ghi chữ ký, tên test, assertion, diff ngắn. Tự kiểm "cân xứng" |
-| Câu bỏ ngỏ: "TBD", "xử lý edge case", "thêm validation phù hợp" | Mỗi bước phải để người làm chỉ viết ra *một* thứ hợp lý. Tự kiểm quét các cụm từ này |
-| Pha không đứng riêng được: merge xong hệ thống hỏng | Luật **lát dọc**; reviewer kiểm "chỉ merge tới pha N thì còn chạy không" |
-| Sai thứ tự deploy, hỏng dữ liệu khi đổi DB/API | **expand → migrate → contract**; ghi thứ tự deploy và feature flag; mỗi pha rủi ro có rollback |
-| Đổi khoá hoặc định dạng làm dữ liệu cũ không còn được nhận ra, hoặc bị xử lý hai lần | Dàn ý ghi pha nào chấp nhận **cả hai dạng**, pha nào bỏ dạng cũ và dựa vào bằng chứng gì; có test chạy lại một mục dạng cũ |
-| Tên và kiểu dữ liệu giữa các pha lệch nhau | Mục **Interface** (dùng gì / tạo ra gì) cho mỗi pha; tự kiểm khớp |
-| Kế hoạch dựa trên code đã thay đổi | P0 so `repo_commit` của báo cáo với HEAD, chạy lại script kiểm trích dẫn |
-| Sửa kế hoạch chi tiết tốn kém | **Dừng duyệt dàn ý** trước khi viết chi tiết |
-
-## 3. Hình thức
-
-- **Skill `code-planner`** chạy trong conversation chính, vì cần dừng chờ người dùng duyệt dàn ý.
-- **Subagent `plan-reviewer`** (chỉ đọc) review độc lập ở cuối.
-- Dùng chung `.analysis/<slug>/` và `verify_citations.py` với `code-analyst`. Learning ghi chung vào agent `code-analyst`, key `plan.*`.
+Biến báo cáo của [code-analyst](code-analyst.md) thành kế hoạch gồm các pha merge và deploy riêng được. Dùng cho task khá lớn trở lên; task nhỏ thì làm thẳng từ báo cáo.
 
 ```
-/code-planner <slug>              # lập kế hoạch
-/code-planner continue <slug>     # làm tiếp sau khi duyệt dàn ý
-/code-planner next <slug>         # in brief của pha tiếp theo để giao cho conversation khác
+/code-planner <slug>            # lập kế hoạch
+/code-planner continue <slug>   # làm tiếp sau khi duyệt dàn ý
+/code-planner next <slug>       # in brief của pha tiếp theo
 ```
 
-## 4. Các pha
+Cách dùng chi tiết: [GUIDE](../GUIDE.md#4-using-code-planner).
 
-| Pha | Việc | Output |
-|---|---|---|
-| **P0 Kiểm đầu vào** | Báo cáo `status: reviewed` (báo cáo `checked` của mức nhỏ, vừa thì cho xem phần chưa kiểm tra và hỏi người dùng trước), mỗi câu trong `03-questions.md` (nếu có) có "Đã chốt" khớp với "Trả lời", `approach:` đã điền. Thiếu thì dừng, bảo chạy `/code-analyst continue`. Task `status` thì không lập kế hoạch. Code đã đổi thì chạy lại script kiểm và báo vùng lệch | — |
-| **P1 Dàn ý** | Mục tiêu, trạng thái cuối, ràng buộc chung, thứ tự deploy, 3–7 pha (mỗi pha 2–3 dòng). **⏸ Dừng chờ duyệt** | đầu `05-plan.md`, `status: outline` |
-| **P2 Chi tiết** | Ràng buộc chung, điểm dễ vỡ, chi tiết từng pha | `05-plan.md`, `status: draft` |
-| **P3a** | `verify_citations.py` trên `05-plan*.md` | — |
-| **P3b** | Tự kiểm 6 điểm: phủ báo cáo, câu bỏ ngỏ, interface khớp, đứng riêng được, rollback, cân xứng | — |
-| **P3c** | `plan-reviewer`, 8 điểm kiểm; `blocker` thì sửa (tối đa 2 vòng) | `status: reviewed` |
+## Cách chạy
 
-## 5. Luật chia pha
+```mermaid
+flowchart TD
+    C0["P0 Kiểm đầu vào<br/>báo cáo đạt chưa, code có đổi không"]
+    C1["P1 Dàn ý<br/>3–7 pha"]
+    OK[["⏸ Bạn duyệt dàn ý"]]
+    C2["P2 Chi tiết từng pha"]
+    C3["P3 Kiểm<br/>script, tự kiểm, plan-reviewer"]
+    PLAN(["05-plan.md"])
+    C0 --> C1
+    C1 --> OK
+    OK -->|"đồng ý"| C2
+    C2 --> C3
+    C3 -->|"đạt"| PLAN
+```
 
-- **3–7 pha.** Mỗi pha là một **lát dọc**: merge, deploy và test riêng được; hệ thống vẫn chạy đúng sau pha đó.
-- **Khoảng 1 PR, ≤ ~400 dòng diff.** Lớn hơn thì chia nhỏ; nhỏ quá thì gộp vào pha cần nó (setup, config, scaffolding đi cùng pha dùng tới).
-- **Rủi ro trước:** phần chưa chắc, tích hợp ngoài, đổi dữ liệu làm sớm để lộ vấn đề sớm; sau đó theo phụ thuộc.
-- **Đổi DB hoặc API công khai** theo expand → migrate → contract:
-  1. thêm cái mới, chưa ai dùng;
-  2. ghi cả hai nơi;
-  3. backfill dữ liệu cũ, đối soát;
-  4. chuyển chỗ đọc sang cái mới;
-  5. xoá cái cũ (thường để task sau).
-- Ghi rõ **thứ tự deploy** và có cần **feature flag** không.
-- **Hơn 7 pha** hoặc nhiều hệ thống con độc lập: tách milestone, mỗi milestone một file `05-plan-<milestone>.md`; chỉ chi tiết milestone đầu.
+- **P0** cần báo cáo `reviewed`, câu hỏi đã chốt và phương án đã chọn. Báo cáo mới `checked` thì agent dừng để bạn chọn: chạy reviewer, nâng mức, hay cứ lập kế hoạch.
+- **P1** dừng chờ duyệt, vì sửa dàn ý rẻ hơn nhiều so với sửa kế hoạch chi tiết.
+- **P3** có tối đa 2 vòng review.
 
-## 6. Nội dung kế hoạch
+## Kết quả
 
-Đầu file: mục tiêu, trạng thái cuối mong muốn, **ràng buộc chung** (chép đúng giá trị từ báo cáo và "Đã chốt"), thứ tự deploy và feature flag, dàn ý dạng checkbox, **điểm dễ vỡ** (khoảng 5 tình huống báo cáo chưa nói tới, mỗi cái chỉ ra test nào ở pha nào bắt nó).
+`.analysis/<slug>/05-plan.md`, viết cho người **chưa đọc báo cáo và chưa đọc code**. Mỗi pha có: mục tiêu, file, interface, các bước, test, lệnh kiểm, rollback, "xong khi".
 
-Mỗi pha:
+Khi triển khai:
+1. Chạy `/code-planner next <slug>`, dán brief sang conversation khác. Mỗi pha một conversation.
+2. Làm khác kế hoạch thì ghi vào "Thay đổi so với kế hoạch".
+3. Xong hết thì chạy `/code-analyst retro <slug>`.
 
-| Mục | Nội dung |
+## Luật chia pha
+
+- Mỗi pha khoảng 1 PR, tối đa ~400 dòng diff, và hệ thống vẫn chạy đúng nếu dừng ở đó.
+- Phần rủi ro làm trước: điều chưa chắc, tích hợp ngoài, đổi dữ liệu.
+- Đổi DB hoặc API công khai: thêm cái mới → ghi cả hai nơi → backfill và đối soát → chuyển chỗ đọc → xoá cái cũ.
+- Hơn 7 pha thì tách milestone và chỉ viết chi tiết milestone đầu.
+
+## Cơ chế chống sai
+
+| Dễ sai | Cách chặn |
 |---|---|
-| Mục tiêu | 1–2 câu |
-| File | Tạo / Sửa `file:dòng` / Test, theo pattern ở `file:dòng` nào |
-| Interface | Dùng gì từ pha trước, tạo ra gì cho pha sau: tên hàm, tham số, kiểu trả về, route, schema |
-| Các bước | Checkbox, mỗi bước một hành động có kết quả kiểm được |
-| Test | Tên test và assertion chính, có giá trị cụ thể. Không bắt buộc viết test trước |
-| Kiểm | Lệnh chạy và output mong đợi; các bước kiểm tay |
-| Rollback | Revert PR, tắt flag, migration down, khôi phục dữ liệu. Pha có backfill hoặc sửa dữ liệu: chạy thử trước, đếm trước/sau, câu đối soát, môi trường đích ghi rõ |
-| Xong khi | Điều kiện cụ thể, ghi rõ đạt mức nào: `implemented` (đã merge), `verified` (đã kiểm trên môi trường thật), `rolled out` (đã bật cho người dùng) |
+| Viết sẵn code thay cho kế hoạch | Chỉ ghi chữ ký, tên test, assertion, diff ngắn |
+| Câu bỏ ngỏ như "xử lý edge case" | Mỗi bước chỉ có một cách hiểu; tự kiểm quét các cụm này |
+| Tên, kiểu lệch giữa các pha | Mục Interface ghi pha dùng gì và tạo ra gì |
+| Bỏ quên dữ liệu dạng cũ | Ghi pha nào nhận cả hai dạng, pha nào bỏ dạng cũ; có test chạy lại một mục cũ |
+| Dựa vào hành vi chưa đọc | Phải trích dẫn, hoặc thành một bước kiểm |
+| Luật mới sai ở ca biên | Tính thử từng giá trị test theo luật trước khi ghi |
 
-Cuối file có mục **"Thay đổi so với kế hoạch"** để người làm ghi lại chỗ làm khác và lý do. Retro dùng mục này.
+## Tuỳ chỉnh
 
-**Code block trong kế hoạch:** trích code *hiện có* thì dòng đầu là `file:dòng-dòng` và script sẽ kiểm. Diff hoặc code *mới* thì dòng đầu là `// <path> (diff)` hoặc `// <path> (mới)`, không kèm số dòng, để script không coi là trích dẫn.
+Đường dẫn tính từ `.claude/skills/`.
 
-## 7. Dùng khi triển khai
-
-- Mỗi pha làm trong một conversation (hoặc một PR).
-- `/code-planner next <slug>` in một brief tự đủ nghĩa: mục tiêu chung, đường dẫn tới kế hoạch và báo cáo, ràng buộc chung, toàn văn pha đó, interface của các pha trước mà pha này dùng, điểm dễ vỡ của pha, và lời dặn (đánh dấu checkbox, ghi thay đổi, không làm sang pha khác).
-- Xong hết thì `/code-analyst retro <slug>` so cả báo cáo và kế hoạch với diff thật, ghi learning `plan.*`.
-
-## 8. Self-improvement
-
-Learning ghi vào agent `code-analyst`. Người dùng sửa dàn ý (đảo, gộp, tách pha) cũng là learning và được ghi ngay.
-
-| Key | Khi nào |
+| Muốn đổi | Sửa |
 |---|---|
-| `plan.wrong-order` | Thứ tự pha sai, phải đảo khi làm |
-| `plan.missing-step` | Thiếu bước (migration, config, deploy) |
-| `plan.phase-too-big` | Pha không vừa 1 PR, hoặc không deploy riêng được |
-| `plan.interface-mismatch` | Tên hoặc kiểu dữ liệu giữa các pha không khớp |
-| `plan.missing-rollback` | Pha rủi ro không có cách quay lại |
-| `plan.over-specified` | Viết sẵn code thay cho kế hoạch |
-| `plan.other` | Lỗi kế hoạch khác |
+| Luật chia pha, nội dung pha, tự kiểm, brief | `code-planner/SKILL.md` |
+| Bố cục kế hoạch | `code-planner/templates/05-plan.md` |
+| Những gì reviewer kiểm | `../agents/plan-reviewer.md` |
+| Danh sách loại lỗi `plan.*` | `code-analyst/pattern-keys.md` |
 
-## 9. Chi phí
-
-Thấp hơn `code-analyst`: chủ yếu đọc báo cáo, chỉ mở thêm vài file code để lấy chữ ký và lệnh test. Ước lượng 0,9–1,8M token input cộng dồn (phần lớn là cache read) và khoảng 17k output, trong đó `plan-reviewer` tốn nhất. Bảng đầy đủ ở [code-analyst.md](code-analyst.md#7-chi-phí-token-ước-lượng-chưa-đo).
+Learning ghi chung với `code-analyst`.

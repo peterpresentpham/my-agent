@@ -85,7 +85,9 @@ function endsOf(line) {
 
 /**
  * Slots that may trade lines: shapes with shapes and links with links, each within its own
- * subgraph. Null when the code is not a flowchart this can safely reorder.
+ * subgraph. A comment may describe the line below it or all lines up to the next comment, so
+ * the line right below stays with it and the others only trade places between two comments.
+ * Null when the code is not a flowchart this can safely reorder.
  */
 function slotsOf(lines) {
   const head = lines.findIndex((line) => /^\s*(flowchart|graph)\b/.test(line));
@@ -99,14 +101,18 @@ function slotsOf(lines) {
   const stack = ['root'];
   const links = [];
   let count = 0;
+  let section = 0;
   for (let index = head + 1; index < lines.length; index++) {
     const line = lines[index].trim();
+    if (line.startsWith('%%')) section++;
     if (!line || line.startsWith('%%')) continue;
+    const scope = `${stack.at(-1)}:${section}`;
+    const isPinned = lines[index - 1].trim().startsWith('%%');
     if (/^subgraph\b/.test(line)) stack.push(`subgraph${++count}`);
     else if (/^end\b/.test(line)) stack.pop();
     else if (FIXED.test(line)) continue;
-    else if (LINK.test(bare(line))) links.push({ index, scope: stack.at(-1), ends: endsOf(line) });
-    else if (firstId(line)) add(`${stack.at(-1)}:shapes`, index);
+    else if (LINK.test(bare(line))) links.push({ index, scope, isPinned, ends: endsOf(line) });
+    else if (firstId(line) && !isPinned) add(`${scope}:shapes`, index);
   }
   if (!hasNumbers) {
     // A hidden link only works next to the link it belongs to: both stay.
@@ -114,8 +120,8 @@ function slotsOf(lines) {
     const held = new Set(
       links.filter(({ index, ends }) => ends && lines[index].includes('~~~')).map(({ ends }) => pair(ends))
     );
-    for (const { index, scope, ends } of links) {
-      if (ends && !held.has(pair(ends))) add(`${scope}:links`, index);
+    for (const { index, scope, isPinned, ends } of links) {
+      if (ends && !isPinned && !held.has(pair(ends))) add(`${scope}:links`, index);
     }
   }
   return { axis: direction, groups: [...groups.values()].filter((slots) => slots.length > 1) };
@@ -138,9 +144,13 @@ function inDrawnOrder(lines, { axis, groups }, centers) {
 
 // --- Drawing and measuring, in Chrome ---------------------------------------------------------
 
-function measureInPage([code, layout, id]) {
+async function measureInPage([code, layout, id]) {
   const { mermaid } = globalThis;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, layout });
+  // A `secure` key cannot be set by the diagram: one that asks for a layout is still drawn with both.
+  const secure = [...mermaid.mermaidAPI.defaultConfig.secure, 'layout'];
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, secure, layout });
+  const { db } = await mermaid.mermaidAPI.getDiagramFromText(code);
+  const endsById = new Map((db.getEdges?.() ?? []).map(({ id, start, end }) => [id, [start, end]]));
   return mermaid.render(id, code).then(({ svg }) => {
     const host = document.querySelector('#host');
     host.innerHTML = svg;
@@ -155,11 +165,8 @@ function measureInPage([code, layout, id]) {
       // Links meet at their shapes: that is not a crossing.
       return points.slice(4, -4);
     });
-    // Link ids read `L_<start>_<end>_<n>`. A link may enter the box around its own shape, such as a diamond.
-    const isEnd = (path, name) => {
-      const id = path.dataset.id ?? '';
-      return id.startsWith(`L_${name}_`) || id.replace(/_\d+$/, '').endsWith(`_${name}`);
-    };
+    // A link may enter the box around its own shape, such as a diamond.
+    const isEnd = (path, name) => endsById.get(path.dataset.id)?.includes(name);
     const side = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
     const doCross = (a, b) => {
       for (let i = 1; i < a.length; i++) {

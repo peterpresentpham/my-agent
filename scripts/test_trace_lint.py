@@ -2,7 +2,8 @@
 """Tests for .claude/skills/flow-analyst/scripts/trace_lint.py. Run: python3 scripts/test_trace_lint.py"""
 
 import importlib.util
-import os
+import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "flow-analyst"
 SCRIPT = SKILL / "scripts" / "trace_lint.py"
 
+sys.dont_write_bytecode = True  # no __pycache__ in the skill folder
 spec = importlib.util.spec_from_file_location("trace_lint", SCRIPT)
 tl = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tl)
@@ -22,15 +24,19 @@ VAGUE = tl.compile_terms(tl.read_block(REF, "lint:vague"))
 CONCEPTS = tl.compile_terms(tl.read_block(REF, "lint:concepts"))
 HINTS = tl.compile_terms(tl.read_block(REF, "lint:concept-hints"))
 HEADINGS = tl.template_headings((SKILL / "templates" / "trace.md").read_text(encoding="utf-8"))
-ALL_HEADINGS = "\n".join(
-    "## {}. {}\n{}".format(i + 1, h.split(". ", 1)[-1], "Không có.\n" if "Khái niệm" in h else "")
-    for i, h in enumerate(HEADINGS)
-)
 
 
-def run(body, with_headings=True):
-    doc = body + ("\n" + ALL_HEADINGS if with_headings else "")
+def document(concepts="Không có."):
+    """Every required heading, with the given text in the concept section."""
+    return "\n".join("## " + h + ("\n" + concepts + "\n" if "Khái niệm" in h else "") for h in HEADINGS)
+
+
+def lint(doc):
     return tl.lint(doc, MECH, VAGUE, HEADINGS, CONCEPTS, HINTS)
+
+
+def run(body):
+    return lint(body + "\n" + document())
 
 
 def rules(findings, level=None):
@@ -52,7 +58,7 @@ class BlocksTest(unittest.TestCase):
 
     def test_example_is_clean(self):
         text = (SKILL / "templates" / "example.md").read_text(encoding="utf-8")
-        self.assertEqual(tl.lint(text, MECH, VAGUE, HEADINGS, CONCEPTS, HINTS), [])
+        self.assertEqual(lint(text), [])
 
 
 class FlowchartTest(unittest.TestCase):
@@ -165,40 +171,53 @@ class ConceptTest(unittest.TestCase):
         self.assertEqual(rules(run(doc), "warning"), ["T5"])
 
     def test_empty_concept_section_is_error(self):
-        doc = "\n".join("## " + h + ("\n| Khái niệm | Ở đâu |\n|---|---|\n" if "Khái niệm" in h else "") for h in HEADINGS)
-        f = run(doc, with_headings=False)
-        self.assertEqual(rules(f), ["T6"])
+        self.assertEqual(rules(lint(document("| Khái niệm | Ở đâu |\n|---|---|"))), ["T6"])
 
     def test_concept_section_with_concept_ok(self):
-        doc = "\n".join("## " + h + ("\n- Eventual consistency giữa web và worker.\n" if "Khái niệm" in h else "") for h in HEADINGS)
-        self.assertEqual(run(doc, with_headings=False), [])
+        self.assertEqual(lint(document("- Eventual consistency giữa web và worker.")), [])
 
 
 class HeadingTest(unittest.TestCase):
     def test_missing_headings(self):
-        f = run("# Luồng: x\n## 1. Tóm tắt\n", with_headings=False)
+        f = lint("# Luồng: x\n## 1. Tóm tắt\n")
         self.assertEqual(set(rules(f)), {"T4"})
         self.assertEqual(len(f), len(HEADINGS) - 1)
 
     def test_numbering_not_required(self):
-        doc = "\n".join("## " + h.split(". ", 1)[-1] + ("\nKhông có." if "Khái niệm" in h else "") for h in HEADINGS)
-        self.assertEqual(run(doc, with_headings=False), [])
+        self.assertEqual(lint(re.sub(r"^## \d+\. ", "## ", document(), flags=re.M)), [])
 
 
 class CliTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+
+    def cli(self, *args, code):
+        r = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+        return r.stdout + r.stderr
+
+    def file(self, name, text):
+        path = self.dir / name
+        path.write_text(text, encoding="utf-8")
+        return path
+
     def test_exit_codes(self):
-        with tempfile.TemporaryDirectory() as d:
-            good = os.path.join(d, "good.md")
-            bad = os.path.join(d, "bad.md")
-            Path(good).write_text(ALL_HEADINGS, encoding="utf-8")
-            Path(bad).write_text(mermaid("flowchart LR\n A --> B"), encoding="utf-8")
-            r = subprocess.run([sys.executable, str(SCRIPT), good], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            r = subprocess.run([sys.executable, str(SCRIPT), bad], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 1)
-            self.assertIn("T1", r.stdout)
-            r = subprocess.run([sys.executable, str(SCRIPT), os.path.join(d, "none.md")], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 2)
+        good = self.file("good.md", document())
+        bad = self.file("bad.md", mermaid("flowchart LR\n A --> B"))
+        self.cli(good, code=0)
+        self.assertIn("T1", self.cli(good, bad, code=1))
+        self.cli(self.dir / "none.md", code=2)
+
+    def test_json(self):
+        bad = self.file("bad.md", mermaid("flowchart LR\n A --> B") + document())
+        found = json.loads(self.cli("--json", bad, code=1))[str(bad)]
+        self.assertEqual(rules(found), ["T1"])
+
+    def test_reference_without_lint_blocks_is_an_error(self):
+        good = self.file("good.md", document())
+        self.assertIn("lint: block", self.cli("--reference", self.file("ref.md", "# x\n"), good, code=2))
 
 
 if __name__ == "__main__":

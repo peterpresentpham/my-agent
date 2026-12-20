@@ -1,6 +1,6 @@
 # my-agent: installation and usage guide
 
-> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-18 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [how it runs](agents/code-analyst-flow.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md)
+> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-18 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md), [impact-analyst design](agents/impact-analyst.md)
 
 ## 1. What this repo is
 
@@ -25,9 +25,11 @@ Skill and subagent instructions are written in English, which costs fewer tokens
 | `translation-reviewer` | subagent | Independent editing of `translate-vi` translations |
 | `flow-analyst` | skill + script, **main command** | Explains how one flow runs, from an entry point, with the mechanism of every interaction |
 | `flow-reviewer` | subagent | Independent review of a `flow-analyst` document |
+| `impact-analyst` | skill + script, **main command** | Finds what a written change affects beyond its diff, and whether it breaks anything |
+| `impact-reviewer` | subagent | Independent review of an `impact-analyst` document, for risky changes |
 | `draw-mermaid` | skill + script, **main command** | Draws or tidies Mermaid diagrams |
 
-Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`**, **`/translate-vi`** and **`/draw-mermaid`**. The rest are invoked automatically.
+Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`**, **`/impact-analyst`**, **`/translate-vi`** and **`/draw-mermaid`**. The rest are invoked automatically.
 
 ## 2. Installation
 
@@ -47,8 +49,20 @@ scripts/install.sh --help                  # commands and valid names
 scripts/install.sh --list                  # what is installed, what needs what
 scripts/install.sh --dry-run code-analyst  # preview
 scripts/install.sh code-analyst            # install the whole set, including code-planner
+scripts/install.sh --pick                  # or choose from a numbered menu
 scripts/install.sh                         # or install everything
 ```
+
+| Option | Effect |
+|---|---|
+| `--main`, `--skills`, `--agents` | Select the main agents, every skill, or every subagent. Can be mixed with names |
+| `--pick` | Choose from a numbered menu |
+| `--except <name>` | Leave one out, even if something needs it; repeat for more |
+| `--no-deps` | Only what you selected, without what it needs |
+| `--config <dir>` | Config folder to work on; repeat to do several accounts at once |
+| `--dry-run` | Preview, change nothing |
+
+All of them also work with `--uninstall`. If `--except` or `--no-deps` leaves out something an installed item needs, the script prints a warning.
 
 - You can name one or more skills or subagents. The script **also installs everything they need**, as declared in `scripts/deps.txt`. For example, `code-analyst` pulls in 5 skills (including `code-planner`) and 3 subagents. `code-analyst` and `code-planner` are always installed together; either name works.
 - When a skill and a subagent share a name (like `code-recon`), both are selected. To pick one, write `skills/code-recon` or `agents/code-recon`; dependencies are still installed.
@@ -74,7 +88,7 @@ Consequences:
 With several configs (for example one personal and one for work) and you want the skills in both:
 
 ```bash
-CLAUDE_CONFIG_DIR=~/.claude scripts/install.sh code-analyst
+scripts/install.sh --config ~/.claude --config ~/.claude-personal code-analyst
 ```
 
 To see which config a session uses, type `! echo $CLAUDE_CONFIG_DIR` in Claude Code.
@@ -84,7 +98,7 @@ To see which config a session uses, type `! echo $CLAUDE_CONFIG_DIR` in Claude C
 Open a **new session** (an old session does not load new skills) in any repo:
 
 - Type `/`: you should see `code-analyst` and `code-planner`.
-- In a terminal, run `scripts/install.sh --list` (with the same `CLAUDE_CONFIG_DIR` as when installing): installed items are marked `[x]`.
+- In a terminal, run `scripts/install.sh --list` (with the same `--config` or `CLAUDE_CONFIG_DIR` as when installing): installed items are marked `[x]`.
 
 ### Uninstall
 
@@ -391,7 +405,40 @@ scripts/install.sh draw-mermaid
 - If order is not enough, the agent proposes changes such as splitting the diagram.
 - The script needs Node, Chrome, and a `node_modules` folder holding `mermaid` and `playwright-core`. The default is `~/Documents/personal/experiment-web/node_modules`; for another one, set `MERMAID_MODULES`.
 
-## 8. Self-improvement
+## 8. Using impact-analyst
+
+Answers one question about a change that is already written: what does it affect, and does anything break? Design and how to adjust it: [agents/impact-analyst.md](agents/impact-analyst.md).
+
+```bash
+scripts/install.sh impact-analyst   # with impact-reviewer, flow-analyst, grounding-check
+```
+
+```
+/impact-analyst                       # current branch plus uncommitted work
+/impact-analyst 812                   # a PR
+/impact-analyst feat/x vào stg        # a branch, and the branch it will be merged into
+/impact-analyst <slug>                # after new commits: checks the new part and the open findings
+```
+
+| Question | Use |
+|---|---|
+| Are there bugs in these lines? | `/code-review` (built into Claude Code) |
+| What else does this change affect? | `/impact-analyst` |
+| How should I build this? | `/code-analyst` |
+
+- **Start it from the folder holding all the repos** of a system when they depend on each other; otherwise it only sees one repo.
+- **Branch matters.** Name the target branch if it is not the default one.
+- It reads a branch that is not checked out from a temporary copy; your working tree is never touched.
+- The result is `.analysis/impacts/<slug>.md`. Its first line always states problems found, decisions needed, and what was not checked. It holds only for the commits it names.
+- `impact-reviewer` runs only for risky changes (money, permissions, personal data, schema, keys, cross-repo contracts), when something blocks the merge, or when you ask.
+
+The scope script can be run by hand:
+
+```bash
+python3 <config>/skills/impact-analyst/scripts/impact_scope.py scope --root . --repo api --base origin/main --head my-branch
+```
+
+## 9. Self-improvement
 
 ### What the agent records
 
@@ -439,7 +486,7 @@ python3 .claude/skills/self-improvement/scripts/learnings.py list  --agent code-
 
 Size is tiny: each learning is about 0.5–2 KB, usually a few MB a year at most.
 
-## 9. Watching file reads (read-watch hook)
+## 10. Watching file reads (read-watch hook)
 
 `read-watch` is a Claude Code hook. It **only observes and tells you**: it never blocks, never rewrites a command and never adds anything to the agent's context. What to fix or optimize is your call.
 
@@ -460,7 +507,7 @@ Size is tiny: each learning is about 0.5–2 KB, usually a few MB a year at most
 For a summary over several days:
 
 ```bash
-python3 scripts/read_watch_report.py            # last 7 days, both accounts
+python3 scripts/read_watch_report.py            # last 7 days, every ~/.claude* account
 python3 scripts/read_watch_report.py --days 30
 python3 scripts/read_watch_report.py --session <session_id>
 ```
@@ -490,7 +537,7 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 
 `<config>/hooks/read-watch.py` is a symlink to `.claude/hooks/read-watch.py` in the repo. Thresholds are set with environment variables placed before `python3` (see the top of the hook file). Add `READ_WATCH_NOTIFY=macos` to also show a macOS notification. Tests: `python3 scripts/test_read_watch.py`.
 
-## 10. Privacy and safety
+## 11. Privacy and safety
 
 - **Keep the `my-agent` repo private on GitHub**, because `.learnings/` may describe the repos you work on.
 - Skills tell agents **not to copy verbatim code, secrets or internal company system names** into `my-agent` learnings. The script masks strings that look like tokens or keys, but review `.learnings/` now and then before committing.
@@ -498,7 +545,7 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 - `code-recon` may only write files in `.analysis/<slug>/` (for flow cards, only the script may fix line numbers). `analysis-reviewer` and `plan-reviewer` may not edit any file.
 - New machine: clone `my-agent` and run `scripts/install.sh` (everything) or `scripts/install.sh <name>` (selected items). Without `.learnings/` the agents still work normally; it is only needed for improvement.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | What to do |
 |---|---|
@@ -513,20 +560,19 @@ The hook is not part of `scripts/install.sh` yet; install it by hand in each acc
 | A flow card is wrong about the code | Tell the agent to fix the card and record a `locate.stale-kb` learning. If the card is badly wrong, delete the card file and its line in `INDEX.md`; the agent will trace it again next time. |
 | Check citations by hand | `python3 <config>/skills/grounding-check/scripts/verify_citations.py --root <repo> <repo>/.analysis/<slug>/04-report.md`. Add `--fix` to let the script fix shifted line numbers and file names missing a path (do not use `--fix` on `03-questions.md`, which holds your answers). |
 
-## 12. Repo layout
+## 13. Repo layout
 
 ```
 my-agent/
 ├── README.md                 # short introduction
 ├── AGENTS.md / CLAUDE.md     # conventions for AI working in this repo
-├── PROTOTYPE.md              # overall vision and agent roadmap
 ├── docs/                     # documentation, index in docs/README.md
 ├── .claude/
 │   ├── skills/               # skills: code-analyst, code-planner, code-recon, clarify-questions,
 │   │                         #         grounding-check, self-improvement, translate-vi, flow-analyst,
-│   │                         #         draw-mermaid
+│   │                         #         draw-mermaid, impact-analyst
 │   ├── agents/               # subagents: code-recon, analysis-reviewer, plan-reviewer,
-│   │                         #            translation-reviewer, flow-reviewer
+│   │                         #            translation-reviewer, flow-reviewer, impact-reviewer
 │   └── hooks/                # hooks: read-watch (watches file reads)
 ├── .learnings/               # learnings about how the agents work (created with the first learning)
 ├── external/                 # other people's repos cloned to read or try (git-ignored)

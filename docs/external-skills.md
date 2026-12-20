@@ -1,6 +1,6 @@
 # Skill và công cụ bên ngoài
 
-> **Mục đích:** skill, agent và công cụ của người khác đã xem: link, chức năng, đánh giá cho repo này, quyết định. Chỉ lưu link, không chép code của bên thứ ba vào repo. · **Cập nhật:** 2026-12-02 · **Liên quan:** [so sánh với code-analyst](agents/code-analyst-comparison.md)
+> **Mục đích:** skill, agent và công cụ của người khác đã xem: link, chức năng, đánh giá cho repo này, quyết định. Chỉ lưu link, không chép code của bên thứ ba vào repo. · **Cập nhật:** 2026-12-02 · **Liên quan:** [nguồn ý tưởng của code-analyst](agents/code-analyst.md#nguồn-ý-tưởng)
 
 Trạng thái: `đang xem` · `nên cài` · `chỉ tham khảo` · `đã cài` · `bỏ`
 
@@ -65,7 +65,7 @@ Trạng thái: `đang xem` · `nên cài` · `chỉ tham khảo` · `đã cài` 
 - **Link:** https://github.com/anthropics/claude-plugins-official/tree/main/plugins/feature-dev
 - **Loại:** plugin chính thức của Anthropic (1 command + 3 subagent), Markdown thuần.
 - **Chức năng:** làm feature qua 7 pha: discovery → explore code (2–3 `code-explorer` song song) → hỏi làm rõ → thiết kế (2–3 `code-architect`: sửa ít nhất / sạch / cân bằng) → code → review (3 reviewer, chỉ báo lỗi có độ tin ≥ 80) → tổng kết.
-- **Đánh giá cho repo này:** giống `code-analyst` nhất, nhưng đi tới tận bước code và không kiểm trích dẫn. Đã mượn ý, xem [so sánh](agents/code-analyst-comparison.md).
+- **Đánh giá cho repo này:** giống `code-analyst` nhất, nhưng đi tới tận bước code và không kiểm trích dẫn. Đã mượn ý, xem [nguồn ý tưởng](agents/code-analyst.md#nguồn-ý-tưởng).
 - **Đề xuất:** chạy thử song song với `code-analyst` trên cùng một task để so (`/plugin install feature-dev@claude-plugins-official`).
 - **Trạng thái:** `đang xem`
 

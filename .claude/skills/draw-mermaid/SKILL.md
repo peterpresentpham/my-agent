@@ -66,7 +66,8 @@ Talk to the user in Vietnamese. Write the labels of new diagrams in Vietnamese t
 Options: `--write`, `--block N` (only the N-th diagram), `--seconds S` (search time per diagram, default 30), `--out DIR` (pictures, default a new temporary folder), `--modules DIR` (a `node_modules` holding `mermaid` and `playwright-core`; also `MERMAID_MODULES`). It uses the installed Chrome.
 
 - `crossings`: pairs of links that cross. `over`: links running over a shape they do not belong to.
-- `dagre` is the layout of older Mermaid versions, `elk` the default of Mermaid 12. The viewer's version is usually unknown, so both count.
+- `dagre` is the layout of older Mermaid versions, `elk` the default of Mermaid 12. The viewer's version is usually unknown, so both count, even when the diagram sets `layout` itself.
 - It only moves whole lines within their own subgraph, and refuses an order in which Mermaid reads other shapes, labels, links, styles or subgraph members. With numbered `linkStyle` lines it leaves the links alone, since those numbers follow link order. Chains (`a --> b --> c`) and `&` links also stay where they are.
+- `%%` comments split a diagram into sections: the line right below a comment stays there, and the others only move within their section. Many comments leave little to reorder.
 
 Exit code: `0` done, `1` a diagram does not draw (the error is printed), `2` wrong usage or missing modules.

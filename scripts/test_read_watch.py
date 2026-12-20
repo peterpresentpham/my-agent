@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for .claude/hooks/read-watch.py. Run: python3 scripts/test_read_watch.py"""
+"""Tests for .claude/hooks/read-watch.py and read_watch_report.py. Run: python3 scripts/test_read_watch.py"""
 
 import json
 import os
@@ -10,11 +10,14 @@ import tempfile
 import time
 import unittest
 
-HOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".claude", "hooks", "read-watch.py")
+from testlib import REPO
+
+HOOK = os.path.join(REPO, ".claude", "hooks", "read-watch.py")
+REPORT = os.path.join(REPO, "scripts", "read_watch_report.py")
 SID = "sess-1"
 
 
-class ReadWatchTest(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.store = os.path.join(self.tmp, "store")
@@ -34,12 +37,15 @@ class ReadWatchTest(unittest.TestCase):
             fh.write(text)
         return p
 
+    def env(self, **extra):
+        """The real environment without its own read-watch settings."""
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("READ_WATCH_")}
+        return {**clean, "READ_WATCH_DIR": self.store, **extra}
+
     def hook(self, payload, env=None):
         data = dict({"session_id": SID, "cwd": self.proj}, **payload)
-        e = dict(os.environ, READ_WATCH_DIR=self.store, **(env or {}))
-        e.pop("READ_WATCH_NOTIFY", None)
         r = subprocess.run([sys.executable, HOOK], input=json.dumps(data), capture_output=True,
-                           text=True, env=e, timeout=20)
+                           text=True, env=self.env(**(env or {})), timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stderr, "")
         return r.stdout.strip()
@@ -65,8 +71,10 @@ class ReadWatchTest(unittest.TestCase):
         if not os.path.exists(p):
             return []
         with open(p) as fh:
-            return [json.loads(l) for l in fh]
+            return [json.loads(line) for line in fh]
 
+
+class ReadWatchTest(Base):
     # ---- recording ----
 
     def test_records_whole_read_only(self):
@@ -97,9 +105,8 @@ class ReadWatchTest(unittest.TestCase):
         self.assertEqual([e["path"] for e in self.events()], [self.big, self.mid])
 
     def test_bad_input_is_silent(self):
-        e = dict(os.environ, READ_WATCH_DIR=self.store)
         for raw in ("not json", "[]", ""):
-            r = subprocess.run([sys.executable, HOOK], input=raw, capture_output=True, text=True, env=e)
+            r = subprocess.run([sys.executable, HOOK], input=raw, capture_output=True, text=True, env=self.env())
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
     def test_session_file_size_cap(self):
@@ -192,5 +199,68 @@ class ReadWatchTest(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.store, ".last-cleanup")))
 
 
+class ReportTest(Base):
+    def report(self, *args, **env):
+        r = subprocess.run([sys.executable, REPORT, *args], capture_output=True, text=True, env=self.env(**env))
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        return r.stdout
+
+    def record(self, store, sid, *reads):
+        """Write a session file; each read is (time, agent, path, chars)."""
+        path = os.path.join(store, "sessions", sid + ".jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            for ts, agent, name, chars in reads:
+                fh.write(json.dumps({"ts": ts, "ev": "read", "agent": agent, "type": agent, "path": name,
+                                     "lines": 1, "chars": chars, "fp": "1", "project": "proj"}) + "\n")
+        return path
+
+    def test_no_records(self):
+        self.assertIn("No read-watch records found", self.report())
+
+    def test_reads_what_the_hook_wrote(self):
+        self.read(self.mid)
+        self.read(self.mid)
+        out = self.report()
+        self.assertIn("1 sessions, 2 whole-file reads", out)
+        self.assertIn("[reread] main conversation re-read docs/terms.md", out)
+
+    def test_chars_in_two_findings_are_counted_once(self):
+        day = "2026-12-01T10:00:00"
+        self.record(self.store, "s", *[(day, a, "/proj/x.md", 10000) for a in ("a1", "a2", "a3", "a3")],
+                    *[(day, "a1", "/proj/y.md", 5000)] * 2)
+        out = self.report()
+        self.assertIn("[fanout]", out)
+        self.assertIn("[reread]", out)
+        self.assertIn("~35k chars of repeated reads", out)  # x.md: 3 extra reads, y.md: 1
+
+    def test_session_over_midnight_shows_both_dates(self):
+        self.record(self.store, "s", ("2026-12-01T23:50:00", "main", "/proj/x.md", 50000),
+                    ("2026-12-02T00:10:00", "main", "/proj/y.md", 50000))
+        self.assertIn("2026-12-01T23:50:00 .. 2026-12-02T00:10:00", self.report())
+
+    def test_filters(self):
+        day = "2026-12-01T10:00:00"
+        old = self.record(self.store, "old", (day, "main", "/proj/x.md", 50000))
+        self.record(self.store, "quiet", (day, "main", "/proj/x.md", 5000))
+        t = time.time() - 10 * 86400
+        os.utime(old, (t, t))
+        self.assertIn("1 session(s) with no findings not listed", self.report())
+        self.assertIn("2 sessions", self.report("--days", "30"))
+        out = self.report("--session", "old")
+        self.assertIn("1 sessions", out)
+        self.assertIn("[big]", out)
+
+    def test_default_folders_are_every_account(self):
+        day = "2026-12-01T10:00:00"
+        home = os.path.join(self.tmp, "home")
+        for account in (".claude", ".claude-work"):
+            self.record(os.path.join(home, account, "read-watch"), "s" + account, (day, "main", "/proj/x.md", 50000))
+        # The account in use is also one of the ~/.claude* folders: it counts once.
+        out = self.report(HOME=home, CLAUDE_CONFIG_DIR=os.path.join(home, ".claude"), READ_WATCH_DIR="")
+        self.assertIn("2 sessions", out)
+        self.assertIn("[.claude-work]", out)
+
+
 if __name__ == "__main__":
-    unittest.main(verbosity=1)
+    unittest.main()

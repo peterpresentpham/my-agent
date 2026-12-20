@@ -20,6 +20,7 @@ const DIAGRAMS = {
   subgraphs: ['flowchart TD', 'subgraph one["One"]', 'a["A"]', 'b["B"]', 'c["C"]', 'end', 'subgraph two["Two"]', 'x["X"]', 'y["Y"]', 'z["Z"]', 'end', 'a --> z', 'b --> y', 'c --> x', 'a --> y', 'b --> x'],
   frontMatter: ['---', 'title: Demo', '---', 'flowchart LR', 'box-1 --> z', 'fo --> y', 'c-->x', 'box-1 --> y', 'c --> y'],
   relabelled: ['flowchart TD', 'a["Old"]', 'a["New"]', 'a --> z', 'b --> y', 'c --> x', 'a --> y', 'b --> x', 'c --> z'],
+  commented: ['flowchart TD', '%% Shapes', 'a["A"]', 'b["B"]', 'c["C"]', 'x["X"]', 'y["Y"]', 'z["Z"]', '%% Links', 'a --> z', 'b --> y', 'c --> x', 'a --> y', 'c --> y'],
 };
 const names = Object.keys(DIAGRAMS);
 
@@ -73,6 +74,33 @@ test('front matter stays at the top', () => {
 
 test('an order that changes a label is refused', () => {
   assert.ok(tidied.relabelled.indexOf('a["Old"]') < tidied.relabelled.indexOf('a["New"]'));
+});
+
+test('comments keep the line below them and the lines of their section', () => {
+  const sections = (lines) => lines.join('\n').split('%% ').map((part) => part.split('\n').filter(Boolean));
+  const [before, after] = [sections(DIAGRAMS.commented), sections(tidied.commented)];
+  assert.notDeepEqual(after, before, 'the other lines are still reordered');
+  assert.deepEqual(after.map((lines) => lines.slice(0, 2)), before.map((lines) => lines.slice(0, 2)));
+  assert.deepEqual(after.map((lines) => [...lines].sort()), before.map((lines) => [...lines].sort()));
+});
+
+test('both layouts are measured, whatever layout the diagram asks for', () => {
+  const links = 'a --> z\nb --> y\nc --> x\na --> y\nc --> y';
+  const starts = ['flowchart TD', '---\nconfig:\n  layout: elk\n---\nflowchart TD', '%%{init: {"layout": "elk"}}%%\nflowchart TD'];
+  const text = starts.map((start) => `\`\`\`mermaid\n${start}\n${links}\n\`\`\``).join('\n\n');
+  const before = run('layout.md', text, '--seconds', '0').output.match(/before: .*/g);
+  assert.equal(before.length, 3);
+  assert.match(before[0], /dagre [1-9]\d* crossings/);
+  assert.equal(new Set(before).size, 1, before.join('\n'));
+});
+
+test('ids that start with another id do not change the count of links over shapes', () => {
+  const draw = (idOf) =>
+    ['flowchart TD', ...[...'abc'].flatMap((p) => [...'xyz'].map((q) => `${idOf(p)}["${p}"] --> ${idOf(q)}["${q}"]`))].join('\n');
+  const text = [(id) => id, (id) => (id == 'b' ? 'n' : `n_${id}`)].map((idOf) => `\`\`\`mermaid\n${draw(idOf)}\n\`\`\``).join('\n\n');
+  const before = run('ids.md', text, '--seconds', '0').output.match(/before: .*/g);
+  assert.match(before[0], /dagre \d+ crossings, [1-9]\d* over/);
+  assert.equal(before[1], before[0]);
 });
 
 test('without --write the file is left alone', () => {

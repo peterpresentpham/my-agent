@@ -169,6 +169,13 @@ class Checker:
         for b in bases:
             if os.path.isfile(os.path.join(b, rel)):
                 return os.path.join(b, rel)
+        # Deleted since the baseline: do not mistake a namesake in a neighbouring folder for it.
+        for b in bases:
+            full = os.path.join(b, rel)
+            repo = repo_of(full)
+            sha = self.baseline(trace, repo) if repo else None
+            if sha and git(repo, "cat-file", "-e", "%s:%s" % (sha, os.path.relpath(full, repo)))[0] == 0:
+                return full
         # Path written relative to a repo inside (or beside) the trace's folder.
         hits = {os.path.join(d, rel) for b in bases + [os.path.dirname(trace.owner)]
                 for d in child_dirs(b) if os.path.isfile(os.path.join(d, rel))}

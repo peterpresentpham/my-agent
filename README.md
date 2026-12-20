@@ -1,16 +1,17 @@
 # my-agent
 
-[Agent Skills](https://agentskills.io) and subagents for Claude Code: codebase analysis, code flow tracing, implementation planning, Mermaid diagrams and English-to-Vietnamese translation. Install once, use them in every repo and every session.
+[Agent Skills](https://agentskills.io) and subagents for Claude Code: codebase analysis, code flow tracing, implementation planning, change impact analysis, Mermaid diagrams and English-to-Vietnamese translation. Install once, use them in every repo and every session.
 
 | Command | Use it when |
 |---|---|
 | [`/flow-analyst`](#flow-analyst) | You want to understand how a flow in the code works today |
 | [`/code-analyst`](#code-analyst) | You have a task and need to know the current code and which approach to take |
 | [`/code-planner`](#code-planner) | The analysis is done and a large task needs to be split into phases |
+| [`/impact-analyst`](#impact-analyst) | A change is written and you want to know what it affects and whether it breaks anything |
 | [`/draw-mermaid`](#draw-mermaid) | You need a Mermaid diagram, or want to tidy a tangled one |
 | [`/translate-vi`](#translate-vi) | You want to translate a story or book from English to Vietnamese |
 
-For a large task, the usual order is `/code-analyst` → `/code-planner` → code each phase → `/code-analyst retro`.
+For a large task, the usual order is `/code-analyst` → `/code-planner` → code each phase (`/impact-analyst` before merging) → `/code-analyst retro`.
 
 The skills talk to you and write their results in Vietnamese.
 
@@ -64,6 +65,18 @@ Turns a `code-analyst` report into a plan of 3–7 phases. Each phase is about o
 
 Output: `.analysis/<slug>/05-plan.md`
 
+### impact-analyst
+
+Finds what a change **affects beyond its diff**: other flows, other repos, existing data, queued jobs, installed apps, deploy order. It reuses `flow-analyst` documents, proves each problem with a path through the code, and lists what it did not check. It never edits code. For a line-by-line review, use Claude Code's built-in `/code-review`.
+
+```
+/impact-analyst                  # current branch and uncommitted work
+/impact-analyst <PR|branch|commit>
+/impact-analyst <slug>           # after new commits, check only what changed
+```
+
+Output: `.analysis/impacts/<slug>.md`
+
 ### draw-mermaid
 
 Draws a Mermaid diagram, or tidies an existing one, so it reads well on GitHub and in Markdown files. For flowcharts, a script reorders the lines to reduce crossing links without changing the content. Needs Node, Chrome, and the `mermaid` and `playwright-core` libraries ([details](docs/GUIDE.md#7-using-draw-mermaid)).
@@ -94,6 +107,7 @@ These run in their own context and are called by the skills when needed; you do 
 | `analysis-reviewer` | Reviews `code-analyst` reports |
 | `plan-reviewer` | Reviews `code-planner` plans |
 | `flow-reviewer` | Reviews `flow-analyst` documents |
+| `impact-reviewer` | Reviews `impact-analyst` documents for risky changes |
 | `translation-reviewer` | Edits `translate-vi` translations |
 
 ## More

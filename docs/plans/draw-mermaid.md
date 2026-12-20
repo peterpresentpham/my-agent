@@ -1,6 +1,6 @@
 # Bàn giao: skill `draw-mermaid`
 
-> **Mục đích:** ghi lại cách skill hoạt động, việc đã làm và việc còn lại. · **Cập nhật:** 2026-12-18 · **Liên quan:** [SKILL.md](../../.claude/skills/draw-mermaid/SKILL.md), [AGENTS.md](../../AGENTS.md)
+> **Mục đích:** ghi lại cách skill hoạt động, việc đã làm và việc còn lại. · **Cập nhật:** 2026-12-20 · **Liên quan:** [SKILL.md](../../.claude/skills/draw-mermaid/SKILL.md), [AGENTS.md](../../AGENTS.md)
 
 Trạng thái: **đã hoàn thiện theo kế hoạch, chưa xem thử trên GitHub thật.**
 
@@ -34,7 +34,9 @@ Bộ xếp hình của Mermaid dựa một phần vào thứ tự dòng, nên đ
 - **Giữ Node:** Mermaid chỉ chạy trong JavaScript. Ngoại lệ đã ghi trong `AGENTS.md`.
 - **Mượn thư viện** ở `~/Documents/personal/experiment-web/node_modules`; đổi bằng `--modules` hoặc `MERMAID_MODULES`.
 - **Lỗi `linkStyle` với link viết liền (`a-->b`):** đã sửa ở cả bước nhận dạng đường nối lẫn bước so nội dung.
-- **Đếm thừa "đè lên ô" với ô hình thoi:** đã sửa, không tính ô ở hai đầu của chính đường nối đó.
+- **Đếm thừa "đè lên ô" với ô hình thoi:** đã sửa, không tính ô ở hai đầu của chính đường nối đó. Hai đầu lấy từ dữ liệu Mermaid đã đọc, không đoán từ tên, nên id như `user` và `user_db` không bị nhầm.
+- **Comment `%%`:** dòng ngay dưới comment đứng yên, các dòng khác chỉ đổi chỗ trong phần giữa hai comment. Vì vậy sơ đồ nhiều comment sắp gọn được ít hơn.
+- **Sơ đồ tự ghi `layout`:** vẫn đo bằng cả hai bộ xếp hình, nhờ khoá `layout` trong cấu hình `secure` của Mermaid.
 
 ## 5. Còn lại
 

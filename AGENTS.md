@@ -1,15 +1,16 @@
 # my-agent
 
-Personal repo of agents and skills shared across all projects. Overall design: `PROTOTYPE.md`. Per-agent design: `docs/agents/`. User guide (English): `docs/GUIDE.md`.
+Personal repo of agents and skills shared across all projects. Per-agent design: `docs/agents/`. User guide (English): `docs/GUIDE.md`.
 
 ## Layout
 
 - `.claude/skills/<name>/SKILL.md`: skills (Agent Skills format). This is where the *how* lives.
 - `.claude/agents/<name>.md`: Claude Code subagents. Keep them thin: tools + model + skills.
-- `.claude/hooks/`: Claude Code hooks, installed by hand (see `docs/GUIDE.md`, section 9). `read-watch.py` only observes file reads and warns the user; it never blocks or adds context.
+- `.claude/hooks/`: Claude Code hooks, installed by hand (see `docs/GUIDE.md`, section 10). `read-watch.py` only observes file reads and warns the user; it never blocks or adds context.
 - `.learnings/<agent>/`: raw learnings written by conversations, one file per learning.
 - `evals/<agent>/`: eval cases.
-- `scripts/install.sh [<name>...]`: symlinks all or selected skills and agents (plus dependencies) into the user's Claude Code config dir.
+- `scripts/install.sh [<name>...]`: symlinks all or selected skills and agents (plus dependencies) into the user's Claude Code config dir (`--help` lists the options). Test: `python3 scripts/test_install.py`.
+- `scripts/test_*.py`: tests, run one directly or all with `python3 -m unittest discover -s scripts`. Shared helpers: `scripts/testlib.py`.
 - `scripts/deps.txt`: dependencies between skills and agents, plus the main agents (`@main`). Update it whenever a skill or agent is added, renamed, removed, or starts/stops using another one.
 - `docs/external-skills.md`: third-party skills and agents reviewed (links only; do not vendor third-party code).
 - `external/`: third-party repos cloned locally to read or try. Git-ignored; never commit or copy their code into `.claude/`.
