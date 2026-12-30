@@ -1,6 +1,6 @@
 # my-agent: installation and usage guide
 
-> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-18 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md), [impact-analyst design](agents/impact-analyst.md)
+> **Purpose:** how to install, how to invoke, where results go, what to do when something goes wrong. · **Updated:** 2026-12-30 · **Related:** [code-analyst design](agents/code-analyst.md), [code-planner design](agents/code-planner.md), [translate-vi design](agents/translate-vi.md), [flow-analyst design](agents/flow-analyst.md), [impact-analyst design](agents/impact-analyst.md)
 
 ## 1. What this repo is
 
@@ -28,8 +28,9 @@ Skill and subagent instructions are written in English, which costs fewer tokens
 | `impact-analyst` | skill + script, **main command** | Finds what a written change affects beyond its diff, and whether it breaks anything |
 | `impact-reviewer` | subagent | Independent review of an `impact-analyst` document, for risky changes |
 | `draw-mermaid` | skill + script, **main command** | Draws or tidies Mermaid diagrams |
+| `interview-coach` | skill, **main command** | Practises technical interviews and tracks weak spots. Usage: [agents/interview-coach.md](agents/interview-coach.md) |
 
-Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`**, **`/impact-analyst`**, **`/translate-vi`** and **`/draw-mermaid`**. The rest are invoked automatically.
+Normally you only call **`/code-analyst`**, **`/code-planner`**, **`/flow-analyst`**, **`/impact-analyst`**, **`/translate-vi`**, **`/draw-mermaid`** and **`/interview-coach`**. The rest are invoked automatically.
 
 ## 2. Installation
 
@@ -338,7 +339,7 @@ Explains how **one flow** runs today, starting from an entry point and following
 ### Install and invoke
 
 ```bash
-scripts/install.sh flow-analyst   # with flow-reviewer, clarify-questions, grounding-check
+scripts/install.sh flow-analyst   # with flow-reviewer, clarify-questions, grounding-check, self-improvement
 ```
 
 ```
@@ -386,7 +387,7 @@ python3 <config>/skills/flow-analyst/scripts/trace_reuse.py check --root . .anal
 
 Say what you want in chat: "đào sâu bước 3" (go deeper into step 3), "đi nhánh retry" (follow the retry branch), "chỗ này sai, thực ra là …" (this is wrong, it actually …). The agent updates the same document and re-runs the script checks. The reviewer runs again only when you ask.
 
-flow-analyst has no self-improvement: when its output is off, adjust the files listed in [agents/flow-analyst.md](agents/flow-analyst.md) or describe the problem and have the change checked in a session on this repo.
+Serious mistakes the reviewer catches, mistakes you point out, and mistakes the agent itself finds after handing over are recorded as learnings in `my-agent/.learnings/flow-analyst/`. Use them to improve the skill via `/self-improvement review flow-analyst` (section 9). To change it by hand, see the files listed in [agents/flow-analyst.md](agents/flow-analyst.md).
 
 ## 7. Using draw-mermaid
 
@@ -570,7 +571,7 @@ my-agent/
 ├── .claude/
 │   ├── skills/               # skills: code-analyst, code-planner, code-recon, clarify-questions,
 │   │                         #         grounding-check, self-improvement, translate-vi, flow-analyst,
-│   │                         #         draw-mermaid, impact-analyst
+│   │                         #         draw-mermaid, impact-analyst, interview-coach
 │   ├── agents/               # subagents: code-recon, analysis-reviewer, plan-reviewer,
 │   │                         #            translation-reviewer, flow-reviewer, impact-reviewer
 │   └── hooks/                # hooks: read-watch (watches file reads)

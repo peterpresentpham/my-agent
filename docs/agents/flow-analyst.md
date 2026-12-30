@@ -51,6 +51,7 @@ Sau đó bạn lái tiếp trong chat: "đào sâu bước 3", "đi nhánh retry
 | Tả dài mà không gọi tên vấn đề | Bảng khái niệm kèm dấu hiệu trong code: race condition, dual write, eventual consistency… |
 | Báo rủi ro mà code đã chặn | Phải dựng được đường chạy tới hậu quả và tìm thứ chặn được |
 | Tin vào trace đã cũ | `trace_reuse.py` so từng chỗ trích dẫn với code hiện tại |
+| Sót đường đi, nơi đọc/ghi, timeout, phần khi lỗi | Lượt rà độ phủ (Coverage pass) ở bước 4, rút ra từ learning |
 | Trích dẫn sai | `verify_citations.py` |
 
 ## Tuỳ chỉnh
@@ -64,8 +65,18 @@ Sau đó bạn lái tiếp trong chat: "đào sâu bước 3", "đi nhánh retry
 | Giọng văn, sơ đồ | `reference.md` mục 5–6 | |
 | Bố cục tài liệu | `templates/trace.md` | Sửa cả `templates/example.md` |
 | Cách tìm và so trace cũ | `scripts/trace_reuse.py` | `impact-analyst` cũng dùng file này |
+| Loại lỗi được ghi learning | `pattern-keys.md` | |
 | Những gì reviewer kiểm | `../../agents/flow-reviewer.md` | |
 
 Sửa xong, chạy từ gốc repo: `python3 scripts/test_trace_lint.py`, `python3 scripts/test_trace_reuse.py`. Nếu sửa `trace_reuse.py` thì chạy thêm `python3 scripts/test_impact_scope.py`.
 
-Agent này không có self-improvement: bạn đánh giá kết quả và quyết định sửa gì. Chỉ thêm quy tắc chung; lỗi riêng của một repo thì sửa trong trace của repo đó.
+## Self-improvement
+
+Agent ghi learning vào `my-agent/.learnings/flow-analyst/`, dù đang chạy ở repo nào, trong ba trường hợp:
+- reviewer bắt được `blocker` hoặc `major` mà agent đồng ý sau khi đọc lại code;
+- bạn chỉ ra chỗ sai, thiếu hoặc khó hiểu trong tài liệu;
+- agent tự phát hiện điều đã bàn giao cho bạn là sai hoặc thiếu (không tính code đã đổi sau đó, hay điểm đã ghi là chưa chắc).
+
+Không có trường hợp nào ở trên thì không sinh learning: không có log không có nghĩa là không có lỗi. Danh sách Pattern-Key: `pattern-keys.md`.
+
+Agent không tự sửa skill. Để cải thiện, mở repo này và chạy `/self-improvement review flow-analyst`, rồi duyệt diff. Chỉ thêm quy tắc chung; lỗi riêng của một repo thì sửa trong trace của repo đó.

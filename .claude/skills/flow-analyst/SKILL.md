@@ -94,6 +94,13 @@ Follow the **data**: in → transformed → stored → side effects → read bac
 
 Fill `templates/trace.md` (including `keys:`, the names a later task would search for and that new readers or writers would mention) following `reference.md` sections 5–6 and the example's depth.
 
+**Coverage pass** (first). These are the misses reviewers find most often. Go through the draft row by row with the code open, not from memory:
+1. **Each hop that crosses a process:** read timeout, retry and auth where they are set for *this* call. They differ by layer (client, gateway, service), HTTP method, route override and mode; say which mode is the default. Compute total retry time from the attempts and backoff settings. Check which database the code really connects to. (learning: 6590, 00ca, afd0, ddbd, dab0, df1f)
+2. **Each webhook, queue or event:** open both ends, the receiver and the consumer that does the work, and every component in between. Say whether success is acknowledged before or after the data is written. (learning: 10d1, 7050, bda1, 0997)
+3. **Backwards from the result:** for each store and each final effect (status changed, message sent, money recorded), grep everything that writes, triggers or reads it: other entry points, paths that bypass the shared function, database triggers, other repos and apps, files outside the main source folder. Each one goes in the document or in "Chưa đi tới". (learning: 9927, 5971, c2b7, 5ba3, 8817, 9e08)
+4. **Failures:** every asynchronous hand-off and external call in the step table has its own row in "Khi lỗi", with the error the caller really receives after translation. For each recovery path (retry job, sweep, fallback), find what starts it; code that nothing calls is not a recovery path. (learning: 2955, d1e5, 925a, f057, b0a7)
+5. **Each guard, flag or condition you rely on:** read every operand, its scope (which records, which callers), every place that calls it, and what lifts it. (learning: 918f, 0c21, a9bd, c7bc, 4f6c)
+
 **Concept pass** (before step 5): go through the concept table of `reference.md` section 4 row by row against every hop and every store the flow touches. For each concept whose signal you find, cite the code, state the consequence in this flow or what prevents it, and put it in section "Khái niệm then chốt", in the step's "Pattern / khái niệm" cell, and by name wherever the behaviour is described ("Khi lỗi", "Rủi ro"). A signal that depends on deployment (number of workers or instances) is named with `[Suy luận]` and the condition.
 
 **Risk pass** (after the concept pass): try to disprove each candidate for section "Rủi ro" before writing it.
@@ -118,10 +125,23 @@ Never drop a risk only because it is unlikely: say how likely and why. Few prove
 1. Run `verify_citations.py --fix` and `trace_lint.py`. Fix until both report no errors. Warnings: T3 means a mechanism is missing; T5 means concurrency or consistency is described without its concept name. Fix the content, do not just reword to silence the script.
 2. **New document, or the user asked for a review:** launch the `flow-reviewer` subagent with a self-contained prompt: repo root, trace path, the path of `reference.md`, and the entry point. Do not pass your reasoning. No subagents in this tool: go through `reference.md` once more yourself, and say in section "Kiểm tra" that there was no independent review.
 3. **Updating an existing trace:** do not launch the reviewer (the user decides). If the main path or a main mechanism was rewritten, set `status: draft` and say in the hand-over that `/flow-analyst review <slug>` is worth running. Go to 5.5.
-4. Fix every `blocker` and `major` (re-read the code when the reviewer and the document disagree; the code decides). For a finding you keep as is, say why. Re-run step 5.1. Write section "Kiểm tra": script results and what the reviewer found, what you fixed, what you kept and why. Set `status: reviewed` and `reviewed:`.
+4. Fix every `blocker` and `major` (re-read the code when the reviewer and the document disagree; the code decides). For a finding you keep as is, say why. Re-run step 5.1. Write section "Kiểm tra": script results and what the reviewer found, what you fixed, what you kept and why. Set `status: reviewed` and `reviewed:`. Then log the findings you agreed with (section "Self-improvement").
 5. Run `trace_reuse.py stamp` last, after every outdated item `check` listed has been dealt with: it records the commits at which the **whole** document holds, and later tasks trust it. If some parts were left outdated, do not stamp; list them in "Chưa đi tới và chưa chắc".
 6. Reply in 5–8 lines: what the flow does, its main mechanisms, its key concepts by name, the 3 biggest risks, how many points are `[Chưa xác minh]`, the branches not yet followed, what was reused and from which trace, any other trace found outdated, and the file path.
 
 ## Later turns
 
 The user steers in chat. Change only what they ask: deepen a hop, follow a branch, correct a claim (mark it `Đã chốt (bạn xác nhận YYYY-MM-DD)` when it comes from them and cannot be read in code). After any change to claims about code, re-run step 5.1, update `updated:`, and run `stamp` again if `check` shows nothing left outdated. Run the reviewer again only when the user asks.
+
+## Self-improvement
+
+Use skill `self-improvement` to log learnings, through script `<skills>/self-improvement/scripts/learnings.py`. Agent name: `flow-analyst`. Pattern-Keys: see `pattern-keys.md` (next to this file); read it when you log a learning.
+
+Log only these three:
+1. **Reviewer findings:** every `blocker` or `major` you agreed with after re-reading the code (`--type miss`; `--severity high` for a `blocker`). Not `minor` ones, not those you rejected.
+2. **User corrections:** the user says something in the document is wrong, missing or unclear, and they are right (`--type correction`). Log it in the turn it happens. A request to go deeper or follow another branch is not a correction.
+3. **Your own late discoveries:** while doing later work, you find that something you already handed over (in a document or in chat, this conversation or an earlier trace) was wrong or left out something that changes its conclusion (`--type miss`). Log it in the turn you find it, and tell the user what was wrong. Not mistakes you fixed before handing over, not code that changed since, not points already marked `[Chưa xác minh]` or listed in "Chưa đi tới và chưa chắc".
+
+At most one learning per Pattern-Key per review, correction or discovery: group findings of the same kind. Pass `--task <slug>`. Describe the kind of mistake and what would have caught it, without verbatim code, customer data or internal system names. Tell the user in one line and go on. If the script is not there, or fails, say so in one line and go on.
+
+**Never edit files in the skill or agent directories** while tracing. Only log learnings; skill changes are done separately, in the `my-agent` repo.

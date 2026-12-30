@@ -49,6 +49,8 @@ Notes:
 
 Name a pattern only with evidence (cite the code). Prefer the standard name; add the framework's own name in parentheses if it helps. If the code is close but not the same, write "gần <tên>, khác ở: …" and say what the difference means in practice (e.g. "no dedup, so a retry can send twice").
 
+Names most often misapplied: a table of *received* messages checked for duplicates is an Inbox + Idempotent Receiver, not an Outbox; a row marked failed is not a Dead Letter Channel unless failing items are moved aside; separate read and write functions over one model are not CQRS; an adapter that only changes the call shape is an Adapter, not an Anti-Corruption Layer. (learning: c6f9, 3772, 7e55)
+
 **Architecture styles:** Layered (N-tier); Hexagonal / Ports and Adapters; Clean Architecture; MVC / MVVM; Pipe-and-Filter (pipeline); Event-driven; Modular monolith; Microservices; Serverless functions; Batch / ETL; Client–server; Plugin architecture.
 
 **Integration (Enterprise Integration Patterns, microservices.io):**

@@ -19,6 +19,8 @@ Ngày: 2026-12-11. Bản này thay cho bản nháp `architecture-analyst.md` tr�
   - không có retro.
 
   Bạn tự đánh giá, tự chỉnh, rồi đưa tôi kiểm.
+
+  **Đã đổi ngày 2026-12-28:** agent có ghi `.learnings/` (lỗi reviewer bắt được, lỗi bạn chỉ ra và lỗi agent tự phát hiện sau khi bàn giao), vẫn không có retro. Xem [agents/flow-analyst.md](../agents/flow-analyst.md#self-improvement).
 - Không đề xuất giải pháp. Agent chỉ mô tả hiện trạng và rủi ro.
 
 **Nguyên tắc khi xây:** các ví dụ đã dùng để thiết kế (lần chạy code-analyst trên VI-Translate, tài liệu kiến trúc TeenCare) chỉ là nguồn để rút ra **các loại lỗi** và **phong cách viết**. Không quy tắc, template hay đoạn mẫu nào được nhắc tới repo, dịch vụ, ngôn ngữ hay framework cụ thể. Quy tắc phải đúng cho phần lớn trường hợp, không được tối ưu cho một vài trường hợp.

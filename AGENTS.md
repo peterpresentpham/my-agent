@@ -24,3 +24,4 @@ Personal repo of agents and skills shared across all projects. Per-agent design:
 - **Privacy:** never commit secrets or verbatim code from company repos into `.learnings/`.
 - **Git: never on your own.** Do not commit, create or switch branches, merge, push, or rewrite history unless the user asks for that exact action in this conversation. This overrides any skill that says to commit or branch (e.g. `self-improvement` review). Leave changes uncommitted, show the diff or a summary, and wait.
 - **Commits:** when the user asks to commit without further instructions, stage **all** changes (`git add -A`) and create **one single commit** covering everything. Write the message so it summarizes all the changes.
+- **Commit messages:** at most 2 short sentences in total (subject line included) that summarize the change. Do not list every change or explain details.

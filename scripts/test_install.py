@@ -13,7 +13,8 @@ REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "install.sh"
 SKILLS = {"skills/" + p.parent.name for p in (REPO / ".claude/skills").glob("*/SKILL.md")}
 AGENTS = {"agents/" + p.stem for p in (REPO / ".claude/agents").glob("*.md")}
-FLOW = {"skills/flow-analyst", "agents/flow-reviewer", "skills/clarify-questions", "skills/grounding-check"}
+FLOW = {"skills/flow-analyst", "agents/flow-reviewer", "skills/clarify-questions", "skills/grounding-check",
+        "skills/self-improvement"}
 
 
 class InstallTest(unittest.TestCase):

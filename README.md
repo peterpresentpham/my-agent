@@ -1,6 +1,6 @@
 # my-agent
 
-[Agent Skills](https://agentskills.io) and subagents for Claude Code: codebase analysis, code flow tracing, implementation planning, change impact analysis, Mermaid diagrams and English-to-Vietnamese translation. Install once, use them in every repo and every session.
+[Agent Skills](https://agentskills.io) and subagents for Claude Code: codebase analysis, code flow tracing, implementation planning, change impact analysis, Mermaid diagrams, English-to-Vietnamese translation and interview practice. Install once, use them in every repo and every session.
 
 | Command | Use it when |
 |---|---|
@@ -10,6 +10,7 @@
 | [`/impact-analyst`](#impact-analyst) | A change is written and you want to know what it affects and whether it breaks anything |
 | [`/draw-mermaid`](#draw-mermaid) | You need a Mermaid diagram, or want to tidy a tangled one |
 | [`/translate-vi`](#translate-vi) | You want to translate a story or book from English to Vietnamese |
+| [`/interview-coach`](#interview-coach) | You want to practise a technical interview |
 
 For a large task, the usual order is `/code-analyst` → `/code-planner` → code each phase (`/impact-analyst` before merging) → `/code-analyst retro`.
 
@@ -96,6 +97,18 @@ Translates a short story or a whole book into natural Vietnamese. It first write
 ```
 
 Output: `translations/<slug>/translation.vi.md`
+
+### interview-coach
+
+Plays the interviewer: asks one question at a time, probes the answer, grades it against a fixed rubric and remembers weak spots for the next session. It works from your own notes and never gives the answer first.
+
+```
+/interview-coach                 # continue, weak spots first
+/interview-coach <topic>
+/interview-coach thử 45          # 45-minute mock interview, feedback at the end
+```
+
+Output: `~/.interview-coach/progress.md` (personal, outside this repo)
 
 ## Supporting agents
 
